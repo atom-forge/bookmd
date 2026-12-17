@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep, isAbsolute } from 'node:path';
 import { parseSourceRef, type SourceRef } from '../src/core/source-ref';
-import { credentialsFromEnv, withApp } from './github-app';
+import { credentialsFromEnv, tokensFromEnv, withApp, withTokens } from './github-app';
 
 export type GitAccess = { url: string; env?: Record<string, string> };
 type RepoSource = Pick<SourceRef, 'owner' | 'repo'>;
@@ -15,10 +15,15 @@ type RepoSource = Pick<SourceRef, 'owner' | 'repo'>;
 export type GitTransport = { url(source: RepoSource): string; authenticate?(source: RepoSource): Promise<GitAccess> };
 export const githubHttps: GitTransport = { url: ({ owner, repo }) => `https://github.com/${owner}/${repo}.git` };
 
-/** Anonymous HTTPS, plus the BookMD GitHub App when its credentials are in the environment. */
+/**
+ * Anonymous HTTPS, plus ready tokens (`BOOKMD_TOKENS`, issued by a registry) and the BookMD GitHub App when its
+ * credentials are in the environment; a ready token wins.
+ */
 export function defaultTransport(env: Record<string, string | undefined> = process.env): GitTransport {
   const credentials = credentialsFromEnv(env);
-  return credentials ? withApp(githubHttps, credentials) : githubHttps;
+  const app = credentials ? withApp(githubHttps, credentials) : undefined;
+  const tokens = tokensFromEnv(env);
+  return tokens ? withTokens(githubHttps, tokens, app) : (app ?? githubHttps);
 }
 
 /**
@@ -30,7 +35,7 @@ async function withAccess<T>(source: SourceRef, transport: GitTransport, action:
     return { value: await action({ url: transport.url(source) }), access: 'public' };
   } catch (anonymous) {
     if (!transport.authenticate) {
-      throw new Error(`${(anonymous as Error).message}. If ${source.owner}/${source.repo} is private, configure the BookMD GitHub App (BOOKMD_APP_ID, BOOKMD_APP_PRIVATE_KEY).`);
+      throw new Error(`${(anonymous as Error).message}. If ${source.owner}/${source.repo} is private, configure the BookMD GitHub App (BOOKMD_APP_ID, BOOKMD_APP_PRIVATE_KEY) or pass a token for it in BOOKMD_TOKENS.`);
     }
     let access: GitAccess;
     try { access = await transport.authenticate(source); }

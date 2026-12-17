@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
-import { appJwt, credentialsFromEnv, installationToken, withApp, AppAccessError } from './github-app';
+import { appJwt, credentialsFromEnv, installationToken, tokensFromEnv, withApp, withTokens, AppAccessError } from './github-app';
 import { githubHttps } from './git-source';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
@@ -50,5 +50,26 @@ describe('GitHub App authentication', () => {
     expect(access.url).not.toContain('ghs_secret');
     expect(access.env!.GIT_CONFIG_KEY_0).toBe('http.https://github.com/.extraheader');
     expect(Buffer.from(access.env!.GIT_CONFIG_VALUE_0.split(' ').at(-1)!, 'base64').toString()).toBe('x-access-token:ghs_secret');
+  });
+});
+
+describe('ready tokens (BOOKMD_TOKENS)', () => {
+  test('reads a JSON object of repository tokens, case-insensitively', () => {
+    expect(tokensFromEnv({})).toBeNull();
+    expect(tokensFromEnv({ BOOKMD_TOKENS: '{}' })).toBeNull();
+    expect(tokensFromEnv({ BOOKMD_TOKENS: '{"Atom-Forge/PRMD":"ghs_1"}' })).toEqual(new Map([['atom-forge/prmd', 'ghs_1']]));
+    expect(() => tokensFromEnv({ BOOKMD_TOKENS: 'nope' })).toThrow(AppAccessError);
+    expect(() => tokensFromEnv({ BOOKMD_TOKENS: '["x"]' })).toThrow(AppAccessError);
+  });
+  test('uses the token of the repository through the environment, never the URL', async () => {
+    const transport = withTokens(githubHttps, new Map([['laborci/private-course', 'ghs_ready']]));
+    const access = await transport.authenticate!({ owner: 'laborci', repo: 'Private-Course' });
+    expect(access.url).toBe('https://github.com/laborci/Private-Course.git');
+    expect(access.env?.GIT_CONFIG_VALUE_0).toBe(`AUTHORIZATION: basic ${Buffer.from('x-access-token:ghs_ready').toString('base64')}`);
+  });
+  test('a repository without a token falls back, or fails clearly', async () => {
+    const fallback = { ...githubHttps, authenticate: async () => ({ url: 'fallback' }) };
+    expect((await withTokens(githubHttps, new Map(), fallback).authenticate!({ owner: 'o', repo: 'r' })).url).toBe('fallback');
+    await expect(withTokens(githubHttps, new Map()).authenticate!({ owner: 'o', repo: 'r' })).rejects.toThrow('no token for o/r');
   });
 });

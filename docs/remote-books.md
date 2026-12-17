@@ -180,6 +180,22 @@ The engine first tries to download every source anonymously, so a public source 
 
 In a public repository the logs and artifacts are public: they can reveal the **names** of private repositories.
 
+### Ready tokens from a registry
+
+A registry that holds the App can hand the build short-lived tokens instead of the key, so the key never leaves the registry. The build then reads them from `BOOKMD_TOKENS`, a JSON object with one read-only token per private repository:
+
+```yaml
+      - run: bun run build
+        env:
+          BOOKMD_TOKENS: ${{ secrets.BOOKMD_TOKENS }}
+```
+
+```json
+{ "owner/repo": "ghs_…" }
+```
+
+A repository listed there is read with its token; any other private repository still uses `BOOKMD_APP_ID` / `BOOKMD_APP_PRIVATE_KEY`, if they are set. The tokens expire (a GitHub App installation token lasts an hour), so the registry renews the secret before each build it starts.
+
 ## Common errors
 
 - **"course id … is already used" / collision with local content**: two books have the same address, or a folder under `content/` has the same name. Give one of them a different `slug`.

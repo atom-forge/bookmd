@@ -43,16 +43,48 @@ export async function installationToken(credentials: AppCredentials, source: { o
   return (await created.json() as { token: string }).token;
 }
 
-/** Adds app-authenticated access to a transport. The token reaches Git through the environment, never argv or the URL. */
+/** Git access with a ready token. The token reaches Git through the environment, never argv or the URL. */
+function tokenAccess(transport: GitTransport, source: { owner: string; repo: string }, token: string): GitAccess {
+  // On GitHub Actions this makes the runner mask the token in every log line, in case anything ever prints it.
+  if (process.env.GITHUB_ACTIONS === 'true') console.log(`::add-mask::${token}`);
+  const header = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`;
+  return { url: transport.url(source), env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader', GIT_CONFIG_VALUE_0: header } };
+}
+
+/** Adds app-authenticated access to a transport. */
 export function withApp(transport: GitTransport, credentials: AppCredentials, fetcher: typeof fetch = fetch): GitTransport {
   return {
     ...transport,
     async authenticate(source): Promise<GitAccess> {
-      const token = await installationToken(credentials, source, fetcher);
-      // On GitHub Actions this makes the runner mask the token in every log line, in case anything ever prints it.
-      if (process.env.GITHUB_ACTIONS === 'true') console.log(`::add-mask::${token}`);
-      const header = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`;
-      return { url: transport.url(source), env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader', GIT_CONFIG_VALUE_0: header } };
+      return tokenAccess(transport, source, await installationToken(credentials, source, fetcher));
+    }
+  };
+}
+
+/**
+ * Ready, short-lived tokens per repository, as a registry issues them for a collection's private books:
+ * `BOOKMD_TOKENS` is a JSON object `{ "owner/repo": "token" }`. Keys are matched case-insensitively.
+ */
+export function tokensFromEnv(env: Record<string, string | undefined> = process.env): Map<string, string> | null {
+  const raw = env.BOOKMD_TOKENS?.trim();
+  if (!raw) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { throw new AppAccessError('BOOKMD_TOKENS is not valid JSON (expected { "owner/repo": "token" })'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new AppAccessError('BOOKMD_TOKENS must be a JSON object { "owner/repo": "token" }');
+  const tokens = new Map<string, string>();
+  for (const [repo, token] of Object.entries(parsed)) if (typeof token === 'string' && token) tokens.set(repo.toLowerCase(), token);
+  return tokens.size ? tokens : null;
+}
+
+/** Adds access with ready tokens to a transport; a repository without a token goes to `fallback` (the App), if any. */
+export function withTokens(transport: GitTransport, tokens: Map<string, string>, fallback?: GitTransport): GitTransport {
+  return {
+    ...transport,
+    async authenticate(source): Promise<GitAccess> {
+      const token = tokens.get(`${source.owner}/${source.repo}`.toLowerCase());
+      if (token) return tokenAccess(transport, source, token);
+      if (fallback?.authenticate) return fallback.authenticate(source);
+      throw new AppAccessError(`BOOKMD_TOKENS has no token for ${source.owner}/${source.repo}`);
     }
   };
 }
