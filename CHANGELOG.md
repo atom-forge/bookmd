@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-17
+
 ### Added
 
 - Books from private repositories can be read with ready, short-lived tokens instead of the GitHub App's key: `BOOKMD_TOKENS` is a JSON object `{ "owner/repo": "token" }`, as a registry issues it for a collection. A repository without a token still uses `BOOKMD_APP_ID` / `BOOKMD_APP_PRIVATE_KEY`, if set.
