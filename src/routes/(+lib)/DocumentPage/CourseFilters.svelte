@@ -18,10 +18,10 @@
   }
 </script>
 
-<div class="flex flex-col" role="group" aria-label="Filters">
+<div class="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label="Filters">
   {#each groups.filter(group => available[group].length) as group (group)}
     {@const list = available[group]}
-    <section class="mb-5" aria-labelledby="filter-{group}">
+    <section aria-labelledby="filter-{group}">
       <h3 id="filter-{group}" class="mb-2 text-xs font-semibold tracking-wide text-muted-contrast uppercase">
         {titles[group]}
       </h3>
@@ -41,5 +41,5 @@
       {/if}
     </section>
   {/each}
-  {#if size}<div><Button ghost compact icon={X} label="Clear filters ({size})" onclick={onclear}/></div>{/if}
+  {#if size}<div class="sm:col-span-2 lg:col-span-4"><Button ghost compact icon={X} label="Clear filters ({size})" onclick={onclear}/></div>{/if}
 </div>

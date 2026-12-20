@@ -157,5 +157,20 @@ if (command === 'check') {
   await run('svelte-check/bin/svelte-check', ['--tsconfig', './tsconfig.json']);
 } else if (command !== 'content') {
   await run('vite/bin/vite.js', [command === 'dev' ? 'dev' : command === 'preview' ? 'preview' : 'build', ...forwarded]);
-  if (command === 'build') await copyFile(resolve(output, '404/index.html'), resolve(output, '404.html'));
+  if (command === 'build') {
+    await copyFile(resolve(output, '404/index.html'), resolve(output, '404.html'));
+    await searchIndex(output);
+  }
+}
+
+/** Writes the full-text search index of the built site (`pagefind/`): the pages' `data-pagefind-body` parts. */
+async function searchIndex(site: string) {
+  const pagefind = await import('pagefind');
+  const { index, errors } = await pagefind.createIndex({});
+  if (!index) throw new Error(`Search index: ${errors.join('; ')}`);
+  const added = await index.addDirectory({ path: site });
+  if (added.errors.length) throw new Error(`Search index: ${added.errors.join('; ')}`);
+  await index.writeFiles({ outputPath: resolve(site, 'pagefind') });
+  await pagefind.close();
+  console.log(`Search index: ${added.page_count} pages`);
 }

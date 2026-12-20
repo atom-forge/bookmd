@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A new look, the same as the BookMD website's: a floating header, the wide Archivo face for the headings, the orange accent, rounded cards, in light and dark.
+- The front page of a collection opens with its title and introduction on a dark panel and shows the books as covers (the `image` of the book, else its colour); the filters open from a "Filters" button above the books.
+- A book's front page shows its cover, authors, tags and a "Start reading" button, then its chapters as cards, then its introduction.
+- Reading pages have a comfortable width, a breadcrumb above the title, the contents of the page beside it on a wide screen, and the previous and next pages as two cards at the end. On a phone the book's contents open from the header's menu button.
+- The footer sits at the end of the page instead of being fixed to the bottom of the window.
+- Mermaid diagrams are drawn by BookMD's own renderer: flowcharts, state and class diagrams that fit the column (wide left-to-right ones wrap into rows), sequence diagrams, pie charts and timelines; a diagram can be opened full screen. Every other kind is still drawn by Mermaid, in the BookMD colours.
+
+### Added
+
+- Full-text search of every page from the header (`/` or Ctrl/Cmd+K), from a [Pagefind](https://pagefind.app) index written by `bookmd build` into `pagefind/`.
+- `color` in the frontmatter of a book: the colour of its cover when it has no `image`.
+
+### Removed
+
+- The fixed header with the language and course chips; `DocumentHeader` and `CourseLanguage`.
+
 ## [0.1.16] - 2026-12-17
 
 ### Added

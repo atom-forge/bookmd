@@ -1,5 +1,50 @@
 @import 'tailwindcss';
 @import '@atom-forge/ui/theme.css';
+@import '@fontsource-variable/archivo/wdth.css';
 @plugin '@tailwindcss/typography';
 @source '../node_modules/@atom-forge/ui/dist';
 @source '.';
+
+/* The site's look (the same as the BookMD registry): a deep navy ink for the headings on the light theme, the plain
+   text colour on the dark one, and a navy panel with an accent glow for the big blocks. */
+:root {
+  --ink: #232b4d;
+  --panel: #1b2350;
+}
+html.dark {
+  --ink: var(--color-canvas-contrast);
+  --panel: #161c3c;
+}
+
+@utility ink {
+  color: var(--ink);
+}
+/* the big statements: a heavy, wide grotesque in capitals */
+@utility display {
+  font-family: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 900;
+  font-stretch: 112%;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+/* a heading in the same family, in normal case */
+@utility headline {
+  font-family: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  font-stretch: 106%;
+  letter-spacing: -0.015em;
+}
+@utility panel {
+  color: white;
+  background:
+    radial-gradient(50% 80% at 100% 0%, color-mix(in srgb, var(--color-accent) 30%, transparent), transparent 70%),
+    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px) 0 0 / 18px 18px,
+    var(--panel);
+}
+@utility btn-accent {
+  color: white;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-accent) 80%, white), var(--color-accent));
+  box-shadow:
+    0 8px 24px -8px color-mix(in srgb, var(--color-accent) 70%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.25);
+}

@@ -4,19 +4,27 @@
   import { getThemeManager } from '@atom-forge/ui';
   import Article from './DocumentPage/Article.svelte';
   import type { PortalPageData } from '$lib/portal-page';
+  import BookHome from './DocumentPage/BookHome.svelte';
   import CourseCatalog from './DocumentPage/CourseCatalog.svelte';
   import CourseNavigation from './DocumentPage/CourseNavigation.svelte';
-  import DocumentHeader from './DocumentPage/DocumentHeader.svelte';
   import DocumentBreadcrumb from './DocumentPage/DocumentBreadcrumb.svelte';
   import ReadingNavigation from './DocumentPage/ReadingNavigation.svelte';
   import DocumentMetadata from './DocumentPage/DocumentMetadata.svelte';
   import PageConcepts from './DocumentPage/PageConcepts.svelte';
   import TableOfContents from './DocumentPage/TableOfContents.svelte';
+  import SiteHeader from './SiteHeader.svelte';
+  import SiteFooter from './SiteFooter.svelte';
+  import SearchDialog from './SearchDialog.svelte';
+
+  // Every page of the site: the collection's front page, a book's start page, and a reading page.
   let { data }: { data: PortalPageData } = $props();
   const theme = getThemeManager();
+  let navigation = $state<CourseNavigation>();
+  let search = $state<SearchDialog>();
   let mounted = $state(false);
   let contextSlug = $state('');
   onMount(() => { mounted = true; });
+  // A page outside the tree keeps the tree open where the reader came from.
   $effect(() => {
     if (!mounted) return;
     const key = `portal:tree-context:${base}`;
@@ -30,53 +38,54 @@
   const contextPath = $derived(Object.hasOwn(data.treePaths, contextSlug) ? data.treePaths[contextSlug] : data.breadcrumb);
   const displayedPath = $derived((data.page.inTree ? data.breadcrumb : contextPath).filter(item => item.slug !== ''));
   const navigationContext = $derived(data.page.inTree ? data.page.slug : displayedPath.at(-1)?.slug || data.course?.slug || '');
-  const columns = 'min-[900px]:grid-cols-[clamp(240px,18vw,360px)_minmax(0,1fr)] min-[1280px]:grid-cols-[clamp(240px,18vw,360px)_minmax(0,1fr)_clamp(220px,16vw,320px)]';
+  const front = $derived(data.page.slug === '');
+  const bookHome = $derived(data.course !== null && data.page.slug === data.course.slug);
+  const chapters = $derived(data.course ? data.courseTree.filter(item => item.parent === data.course!.slug) : []);
 </script>
 
 <svelte:head>
   <title>{data.page.title} · BookMD</title>
-  <meta name="description" content={data.page.text.slice(0, 160)} />
+  <meta name="description" content={(bookHome && data.course?.intro) || data.page.text.slice(0, 160)} />
 </svelte:head>
 
-<a class="fixed -top-20 left-5 z-[100] bg-canvas p-3 focus:top-2.5" href="#main">Skip to content</a>
-<DocumentHeader branding={data.branding} course={data.course} {columns}/>
+<a class="bg-canvas fixed -top-20 left-5 z-[100] rounded-xl p-3 focus:top-2.5" href="#main">Skip to content</a>
+<SiteHeader branding={data.branding} course={data.course} onmenu={() => navigation?.show()} onsearch={() => search?.open()}/>
+<SearchDialog bind:this={search}/>
 
-<div class={data.page.slug === '' ? 'mx-auto min-h-[calc(100dvh-64px)] max-w-[2040px] min-[900px]:min-h-[calc(100dvh-76px)]' : `mx-auto ${data.course ? 'min-h-[calc(100dvh-120px)]' : 'min-h-[calc(100dvh-64px)]'} max-w-[2040px] min-[900px]:min-h-[calc(100dvh-76px)] min-[900px]:grid ${data.course ? columns : 'min-[1280px]:grid-cols-[minmax(0,1fr)_clamp(220px,16vw,320px)]'}`}>
-
-  {#if data.course}
-    <CourseNavigation items={data.courseTree} courseSlug={data.course.slug} courseName={data.course.name} activeSlug={data.page.slug} contextSlug={navigationContext}/>
-  {/if}
-  <main class={`flex w-full min-w-0 flex-col ${data.course ? 'min-[900px]:col-start-2' : ''} min-[900px]:row-start-1 ${data.page.slug === '' ? '' : 'bg-surface'}`} id="main" tabindex="-1">
-
-    {#if data.page.slug !== ''}
-      <div class="z-20 flex flex-col border-b border-frame bg-canvas min-[900px]:sticky min-[900px]:top-[76px]">
-
-        <DocumentBreadcrumb page={data.page} path={displayedPath} language={data.course?.language}/>
-        <ReadingNavigation previous={data.previous} next={data.next} previousFromParent={data.previousFromParent} nextFromParent={data.nextFromParent} nextToChild={data.nextToChild}/>
+{#if front}
+  <main id="main" tabindex="-1" class="mx-auto w-full max-w-[90rem] outline-none">
+    <CourseCatalog title={data.page.title} html={data.articleHtml} dark={theme.dark} courses={data.courses}/>
+  </main>
+{:else}
+  <div class="mx-auto grid w-full max-w-[90rem] gap-x-10 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_14rem]">
+    {#if data.course}
+      <div class="lg:mt-6 lg:ml-6">
+        <CourseNavigation bind:this={navigation} items={data.courseTree} courseSlug={data.course.slug} courseName={data.course.name} activeSlug={data.page.slug} contextSlug={navigationContext}/>
       </div>
     {/if}
-    <div class="mx-5 mt-6 mb-16 min-w-0 min-[900px]:mx-[clamp(24px,3vw,48px)] min-[900px]:mt-[34px]">
-      {#snippet content()}
-        <DocumentMetadata page={data.page} course={data.course}/>
-        <article class="w-full min-w-0 [&_.prose]:max-w-none" lang={data.course?.language}>
-          <Article html={data.articleHtml} dark={theme.dark}/>
-        </article>
-      {/snippet}
-      {#if data.page.slug === ''}
-        <!-- On the front page the filters sit beside the introduction and the books. -->
-        <CourseCatalog courses={data.courses} intro={content}/>
-      {:else}
-        {@render content()}
-        <PageConcepts requires={data.page.requires} teaches={data.page.teaches} class="mt-10 min-[1280px]:hidden"/>
-      {/if}
+    <main id="main" tabindex="-1" class="mx-5 mt-8 min-w-0 outline-none sm:mx-8 lg:ml-0 xl:mr-0 {data.course ? '' : 'lg:col-span-2 lg:ml-6 xl:col-span-2'}">
+      <div class="mx-auto max-w-[46rem]">
+        {#if bookHome && data.course}
+          <BookHome course={data.course} {chapters} first={data.next}/>
+          <article class="mt-12 w-full min-w-0 [&_.prose]:max-w-none" lang={data.course.language} data-pagefind-body data-pagefind-meta="book:{data.course.name}">
+            <h1 class="sr-only" data-pagefind-meta="title">{data.page.title}</h1>
+            <Article html={data.articleHtml} dark={theme.dark} hideTitle/>
+          </article>
+        {:else}
+          <DocumentBreadcrumb page={data.page} path={displayedPath}/>
+          <DocumentMetadata page={data.page} course={data.course}/>
+          <article class="w-full min-w-0 [&_.prose]:max-w-none" lang={data.course?.language} data-pagefind-body data-pagefind-meta={data.course ? `book:${data.course.name}` : undefined}>
+            <Article html={data.articleHtml} dark={theme.dark}/>
+          </article>
+          <PageConcepts requires={data.page.requires} teaches={data.page.teaches} class="mt-10 xl:hidden"/>
+        {/if}
+        <ReadingNavigation previous={bookHome ? null : data.previous} next={data.next}/>
+      </div>
+    </main>
+    <div class="mt-8 mr-6 max-xl:hidden">
+      <TableOfContents headings={data.page.headings} requires={data.page.requires} teaches={data.page.teaches}/>
     </div>
-  </main>
-  {#if data.page.slug !== ''}
-    <TableOfContents headings={data.page.headings} requires={data.page.requires} teaches={data.page.teaches} hasCourse={data.course !== null}/>
-  {/if}
-</div>
+  </div>
+{/if}
 
-<footer class="fixed inset-x-0 bottom-0 z-40 flex h-10 items-center justify-center border-t border-frame bg-canvas text-[10px] text-muted-contrast"><span>Built with AtomForge BookMD</span>
-  <span class="mx-2" aria-hidden="true">·</span>
-  <a class="hover:text-accent" href="https://github.com/sponsors/atom-forge" rel="noopener"><span aria-hidden="true">♥</span> Support AtomForge</a>
-</footer>
+<SiteFooter/>

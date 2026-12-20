@@ -15,7 +15,7 @@
       {@const expanded = openPath.includes(item.slug)}
       {@const id = `${prefix}-${encodeURIComponent(item.slug)}`}
       <li class="min-w-0">
-        <a class="group my-0.5 grid min-w-0 grid-cols-[20px_minmax(0,1fr)] items-start rounded px-2 py-1.5 text-[13px] leading-[1.6] text-muted-contrast [overflow-wrap:anywhere] hover:bg-surface hover:text-accent focus-visible:outline-2 focus-visible:outline-accent aria-[current=page]:bg-surface aria-[current=page]:font-semibold aria-[current=page]:text-accent" href={href(item.slug)} aria-current={item.slug === activeSlug ? 'page' : undefined} aria-expanded={item.children.length ? expanded : undefined} aria-controls={item.children.length ? id : undefined} onclick={() => select(item.slug)}>
+        <a class="group my-0.5 grid min-w-0 grid-cols-[20px_minmax(0,1fr)] items-start rounded-xl px-2 py-1.5 text-[13.5px] leading-[1.55] text-muted-contrast [overflow-wrap:anywhere] hover:bg-canvas-contrast/5 hover:text-canvas-contrast focus-visible:outline-2 focus-visible:outline-accent aria-[current=page]:bg-accent/10 aria-[current=page]:font-semibold aria-[current=page]:text-accent" href={href(item.slug)} aria-current={item.slug === activeSlug ? 'page' : undefined} aria-expanded={item.children.length ? expanded : undefined} aria-controls={item.children.length ? id : undefined} onclick={() => select(item.slug)}>
           {#if item.children.length}
             {#if expanded}
               <ChevronDown size={16} class="mt-0.5" aria-hidden="true"/>

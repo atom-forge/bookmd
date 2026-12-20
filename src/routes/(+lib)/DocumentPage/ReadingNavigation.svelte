@@ -1,19 +1,26 @@
 <script lang="ts">
   import { usePageHref } from '../page-href';
   import { Icon } from '@atom-forge/ui';
-  import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpLeft, ArrowUpRight } from 'lucide-svelte';
+  import { ArrowLeft, ArrowRight } from 'lucide-svelte';
   import type { PortalPageData } from '$lib/portal-page';
-  let { previous, next, previousFromParent, nextFromParent, nextToChild }: Pick<PortalPageData, 'previous' | 'next' | 'previousFromParent' | 'nextFromParent' | 'nextToChild'> = $props();
+  // The previous and the next page in reading order, as two cards at the end of the page.
+  let { previous, next }: Pick<PortalPageData, 'previous' | 'next'> = $props();
   const href = usePageHref();
 </script>
 
 {#if previous || next}
-  <nav class="grid grid-cols-2 divide-x divide-frame border-t border-frame text-[13px] text-accent" aria-label="Reading order">
+  <nav class="mt-14 grid gap-3 sm:grid-cols-2" aria-label="Reading order">
     {#if previous}
-      <a class="flex min-w-0 items-center gap-2 cursor-pointer! [&_*]:pointer-events-none px-5 py-3 font-medium transition-colors hover:bg-accent/10 focus-visible:bg-accent/10 focus-visible:outline-2 focus-visible:outline-accent min-[761px]:px-[clamp(24px,3vw,48px)]" href={href(previous.slug)} aria-label={`Previous: ${previous.title}`}><span class="shrink-0"><Icon icon={previousFromParent ? ArrowUpLeft : ArrowLeft} size="4"/></span><span class="truncate">{previous.title}</span></a>
-    {:else}<div></div>{/if}
+      <a class="border-frame bg-canvas hover:border-accent/50 group flex min-w-0 flex-col gap-1 rounded-2xl border px-5 py-4 transition-colors" href={href(previous.slug)}>
+        <span class="text-muted-contrast flex items-center gap-1.5 text-xs"><Icon icon={ArrowLeft} size="3.5"/>Previous</span>
+        <span class="group-hover:text-accent truncate font-semibold">{previous.title}</span>
+      </a>
+    {:else}<div class="max-sm:hidden"></div>{/if}
     {#if next}
-      <a class="flex min-w-0 items-center justify-end gap-2 cursor-pointer! [&_*]:pointer-events-none px-5 py-3 text-right font-medium transition-colors hover:bg-accent/10 focus-visible:bg-accent/10 focus-visible:outline-2 focus-visible:outline-accent min-[761px]:px-[clamp(24px,3vw,48px)]" href={href(next.slug)} aria-label={`Next: ${next.title}`}><span class="truncate">{next.title}</span><span class="shrink-0"><Icon icon={nextToChild ? ArrowDownRight : nextFromParent ? ArrowUpRight : ArrowRight} size="4"/></span></a>
+      <a class="border-frame bg-canvas hover:border-accent/50 group flex min-w-0 flex-col items-end gap-1 rounded-2xl border px-5 py-4 text-right transition-colors" href={href(next.slug)}>
+        <span class="text-muted-contrast flex items-center gap-1.5 text-xs">Next<Icon icon={ArrowRight} size="3.5"/></span>
+        <span class="group-hover:text-accent max-w-full truncate font-semibold">{next.title}</span>
+      </a>
     {/if}
   </nav>
 {/if}
