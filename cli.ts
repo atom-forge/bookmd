@@ -34,6 +34,10 @@ if (!config || typeof config.contentRoot !== 'string' || typeof config.entrypoin
 }
 const contentRoot = resolve(instance, config.contentRoot);
 const base = process.env.BASE_PATH ?? config.basePath ?? '';
+// The public address of the site (with its base path), for the absolute links of the share images; optional.
+const rawSiteUrl: unknown = process.env.SITE_URL ?? config.siteUrl ?? '';
+const siteUrl = typeof rawSiteUrl === 'string' ? rawSiteUrl.replace(/\/+$/, '') : null;
+if (siteUrl === null || (siteUrl && !/^https?:\/\/[^\s?#]+$/.test(siteUrl))) throw new Error('siteUrl/SITE_URL must be an http(s) address without a query or fragment.');
 if (typeof base !== 'string' || (base !== '' && (!base.startsWith('/') || base.endsWith('/') || /[?#\\]/.test(base)))) {
   throw new Error('basePath/BASE_PATH must be empty or a leading-slash path without a trailing slash.');
 }
@@ -111,7 +115,7 @@ import { defineConfig } from 'vite';
 import { generate } from './scripts/content';
 import { syncSources } from './scripts/git-source';
 import { gitEntries } from './scripts/registry';
-export default defineConfig({ ssr: { noExternal: ['@atom-forge/ui', 'lucide-svelte'] }, plugins: [tailwindcss(), sveltekit(), {
+export default defineConfig({ define: { __BOOKMD_SITE_URL__: ${JSON.stringify(JSON.stringify(siteUrl))} }, ssr: { noExternal: ['@atom-forge/ui', 'lucide-svelte'] }, plugins: [tailwindcss(), sveltekit(), {
   name: 'bookmd-content', configureServer(server) {
     const root = ${JSON.stringify(contentRoot)};
     server.watcher.add(root);
@@ -160,6 +164,9 @@ if (command === 'check') {
   if (command === 'build') {
     await copyFile(resolve(output, '404/index.html'), resolve(output, '404.html'));
     await searchIndex(output);
+    const { writeOgImages } = await import('./scripts/og');
+    const graph = JSON.parse(await readFile(resolve(work, 'src/lib/generated/content.json'), 'utf8'));
+    console.log(`Share images: ${await writeOgImages(graph, output, resolve(work, 'static'), base)}`);
   }
 }
 

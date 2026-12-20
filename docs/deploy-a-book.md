@@ -143,9 +143,13 @@ jobs:
           # Only needed for books from private repositories (docs: Books from other GitHub repositories).
           BOOKMD_APP_ID: ${{ secrets.BOOKMD_APP_ID }}
           BOOKMD_APP_PRIVATE_KEY: ${{ secrets.BOOKMD_APP_PRIVATE_KEY }}
+      - id: pages
+        uses: actions/configure-pages@v5
       - run: bun run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}
+          # the public address of the site, for the share images of the pages
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
           # Only needed for books from private repositories (docs: Books from other GitHub repositories).
           BOOKMD_APP_ID: ${{ secrets.BOOKMD_APP_ID }}
           BOOKMD_APP_PRIVATE_KEY: ${{ secrets.BOOKMD_APP_PRIVATE_KEY }}
@@ -165,6 +169,8 @@ jobs:
 ```
 
 The `BOOKMD_APP_*` lines are used only for books from private repositories ([how to set them up](remote-books.md#private-repositories)); without the secrets they are empty and ignored.
+
+`SITE_URL` is the public address of the site (GitHub Pages tells it to the workflow): the pages link their share images (the picture shown when a link is posted in a chat or on social media) with it, and those need a full address. Without it the site works the same, only the shared links have no picture.
 
 `BASE_PATH` is needed because "project" sites live at `https://<user>.github.io/<repository>/`, that is, in a subdirectory. Remove the `env` block in two cases:
 

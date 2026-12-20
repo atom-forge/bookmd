@@ -402,7 +402,7 @@ A build warns about a file of 25 MB or more, and when all the files together rea
 
 The catalogue is available at `/`. `web-programming-1/book.md` (or `course.md`) is served at `/web-programming-1/`, and other Markdown files at the address matching their path. There is no global language or `/portal` prefix.
 
-The `build/` folder is static output. URLs start from the root; if the collection lives in a subdirectory (for example on a GitHub project page), the `BASE_PATH` environment variable gives the prefix, see the [publishing guide](deploy-a-book.md).
+The `build/` folder is static output. URLs start from the root; if the collection lives in a subdirectory (for example on a GitHub project page), the `BASE_PATH` environment variable gives the prefix, see the [publishing guide](deploy-a-book.md). The build also draws a share image (1200×630, `og/`) for the collection and for every book, and writes `pagefind/`, the search index. The pages link the share image only when the build knows the public address of the site: `SITE_URL` (or `siteUrl` in `portal.config.ts`), for example `https://example.github.io/books`.
 
 ### Wrong URLs
 

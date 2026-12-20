@@ -15,6 +15,7 @@
   import SiteHeader from './SiteHeader.svelte';
   import SiteFooter from './SiteFooter.svelte';
   import SearchDialog from './SearchDialog.svelte';
+  import { publishedHref } from './page-href';
 
   // Every page of the site: the collection's front page, a book's start page, and a reading page.
   let { data }: { data: PortalPageData } = $props();
@@ -40,12 +41,30 @@
   const navigationContext = $derived(data.page.inTree ? data.page.slug : displayedPath.at(-1)?.slug || data.course?.slug || '');
   const front = $derived(data.page.slug === '');
   const bookHome = $derived(data.course !== null && data.page.slug === data.course.slug);
+  // Share data (Open Graph): the image of the collection or of the book, drawn by the build; absolute addresses need
+  // the site's public address, so without one there is no image and no canonical address.
+  const site = __BOOKMD_SITE_URL__;
+  const description = $derived(((bookHome && data.course?.intro) || (front ? data.page.text.slice(data.page.title.length) : data.page.text)).trim().slice(0, 200));
+  const shareImage = $derived(site ? `${site}/og/${data.course?.slug || 'index'}.png` : '');
+  const shareUrl = $derived(site ? `${site}${publishedHref(data.page.slug).slice(base.length)}` : '');
   const chapters = $derived(data.course ? data.courseTree.filter(item => item.parent === data.course!.slug) : []);
 </script>
 
 <svelte:head>
-  <title>{data.page.title} · BookMD</title>
-  <meta name="description" content={(bookHome && data.course?.intro) || data.page.text.slice(0, 160)} />
+  <title>{data.page.title} · {data.branding || 'BookMD'}</title>
+  <meta name="description" content={description} />
+  <meta property="og:type" content={front ? 'website' : 'article'} />
+  <meta property="og:title" content={data.page.title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:site_name" content={data.branding || 'BookMD'} />
+  {#if shareUrl}<meta property="og:url" content={shareUrl} /><link rel="canonical" href={shareUrl} />{/if}
+  {#if shareImage}
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={data.course?.name ?? data.page.title} />
+  {/if}
+  <meta name="twitter:card" content={shareImage ? 'summary_large_image' : 'summary'} />
 </svelte:head>
 
 <a class="bg-canvas fixed -top-20 left-5 z-[100] rounded-xl p-3 focus:top-2.5" href="#main">Skip to content</a>
