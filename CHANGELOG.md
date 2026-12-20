@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
 ### Added
 
 - `theme` in the collection's entry file: its own font (any Google Fonts family, copied into the site at build time), accent colour, logo and footer (own text and links, and the BookMD line can be hidden). The share images follow the accent colour and the footer setting.
