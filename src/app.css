@@ -21,7 +21,7 @@ html.dark {
 }
 /* the big statements: a heavy, wide grotesque in capitals */
 @utility display {
-  font-family: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-heading, 'Archivo Variable'), ui-sans-serif, system-ui, sans-serif;
   font-weight: 900;
   font-stretch: 112%;
   text-transform: uppercase;
@@ -29,7 +29,7 @@ html.dark {
 }
 /* a heading in the same family, in normal case */
 @utility headline {
-  font-family: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-heading, 'Archivo Variable'), ui-sans-serif, system-ui, sans-serif;
   font-weight: 800;
   font-stretch: 106%;
   letter-spacing: -0.015em;

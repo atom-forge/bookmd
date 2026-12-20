@@ -1,4 +1,5 @@
 import type { ContentGraph } from '../core/content';
+import { defaultTheme } from '../core/theme';
 import { breadcrumbPath } from './breadcrumb';
 import { readingOrder } from './reading-order';
 
@@ -11,7 +12,7 @@ export function portalPage(graph: ContentGraph, slug = '') {
   const titleHeading = page.slug !== '' && firstHeading?.title === page.title ? firstHeading : null;
   const course = graph.courses.find(course => course.slug === page.course) || null;
   return {
-    page, course, branding: graph.branding || '',
+    page, course, branding: graph.branding || '', theme: graph.theme ?? defaultTheme(),
     courseTree: course ? tree.filter(item => {
       const path = breadcrumbPath(tree, item.slug);
       return path.some(parent => parent.slug === course.slug);

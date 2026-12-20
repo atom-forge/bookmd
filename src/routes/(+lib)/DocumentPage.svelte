@@ -15,6 +15,7 @@
   import SiteHeader from './SiteHeader.svelte';
   import SiteFooter from './SiteFooter.svelte';
   import SearchDialog from './SearchDialog.svelte';
+  import ThemeStyle from './ThemeStyle.svelte';
   import { publishedHref } from './page-href';
 
   // Every page of the site: the collection's front page, a book's start page, and a reading page.
@@ -57,6 +58,7 @@
   <meta property="og:title" content={data.page.title} />
   <meta property="og:description" content={description} />
   <meta property="og:site_name" content={data.branding || 'BookMD'} />
+  {#if data.theme.accent}<meta name="theme-color" content={data.theme.accent} />{/if}
   {#if shareUrl}<meta property="og:url" content={shareUrl} /><link rel="canonical" href={shareUrl} />{/if}
   {#if shareImage}
     <meta property="og:image" content={shareImage} />
@@ -68,7 +70,8 @@
 </svelte:head>
 
 <a class="bg-canvas fixed -top-20 left-5 z-[100] rounded-xl p-3 focus:top-2.5" href="#main">Skip to content</a>
-<SiteHeader branding={data.branding} course={data.course} onmenu={() => navigation?.show()} onsearch={() => search?.open()}/>
+<ThemeStyle theme={data.theme}/>
+<SiteHeader branding={data.branding} logo={data.theme.logo} course={data.course} onmenu={() => navigation?.show()} onsearch={() => search?.open()}/>
 <SearchDialog bind:this={search}/>
 
 {#if front}
@@ -107,4 +110,4 @@
   </div>
 {/if}
 
-<SiteFooter/>
+<SiteFooter footer={data.theme.footer}/>

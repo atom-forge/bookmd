@@ -6,6 +6,7 @@ declare module '$lib/generated/content.json' {
 declare module '$lib/generated/catalog.json' {
   const catalog: {
     branding: string;
+    theme?: import('./core/theme').Theme;
     page: import('./core/content').ContentPage;
     courses: import('./core/content').Course[];
   };

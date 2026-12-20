@@ -200,6 +200,27 @@ The catalogue and the front page of the book use the same data. `language` is re
 
 The old `instructor` field and the book `year` field are build errors. Besides its own tags, the catalogue shows and filters by the tags of every page belonging to the book, de-duplicated regardless of case, accents and whitespace.
 
+### The collection's own look
+
+The entry file of the collection can give the site its own look with `theme`:
+
+```md
+---
+branding: University of Pécs
+theme:
+  font: Source Sans 3        # any Google Fonts family
+  accent: "#0f766e"          # buttons, links, highlights
+  logo: logo.svg             # next to this file, or an https address; replaces the BookMD logo
+  footer:
+    bookmd: false            # hides "Built with BookMD"
+    text: © 2026 University of Pécs
+    links:
+      - { label: Contact, url: "mailto:info@example.com" }
+---
+```
+
+Every key is optional. The font is copied into the site when it is built, so the readers' browsers do not ask Google for it (the local preview loads it from Google Fonts); if it cannot be fetched the build warns and uses the default faces. The accent colour also colours the diagrams and the share images; a collection that hides the BookMD line has no BookMD mark on its share images either. A collection published through the BookMD registry gets these settings from the registry (its Pro plan), which writes them into the file.
+
 ### Author and tags of a page
 
 Any page can have the optional `author` and `tags` in its frontmatter:

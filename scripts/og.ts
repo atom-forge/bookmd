@@ -18,7 +18,9 @@ const h = (type: string, style: Record<string, unknown>, ...children: unknown[])
   ({ type, props: { style, children: children.length === 1 ? children[0] : children } });
 
 const ink = '#1b2350';
-const accent = '#ea580c';
+/** What every image of a collection shares: its name, its accent colour, and whether it shows BookMD. */
+type Frame = { branding: string; accent: string; bookmd: boolean };
+const rgba = (hex: string, alpha: number) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${alpha})`;
 
 let fonts: Promise<{ name: string; data: Buffer; weight: 400 | 600 | 800 | 900; style: 'normal' }[]> | null = null;
 function loadFonts() {
@@ -67,26 +69,26 @@ function cover(course: Course, image: string | null, width: number): Node {
 const clamp = (text: string, length: number) => text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
 
 /** The frame of every image: the navy panel with the accent glow, and BookMD with the collection's name at the bottom. */
-function panel(branding: string, ...content: Node[]): Node {
-  return h('div', { display: 'flex', flexDirection: 'column', width: ogWidth, height: ogHeight, fontFamily: 'Archivo, Archivo Ext', color: 'white', backgroundColor: ink, backgroundImage: `radial-gradient(circle at 100% 0%, rgba(234,88,12,0.45), rgba(27,35,80,0) 55%)`, padding: '40px 72px 0' },
+function panel({ branding, accent, bookmd }: Frame, ...content: Node[]): Node {
+  return h('div', { display: 'flex', flexDirection: 'column', width: ogWidth, height: ogHeight, fontFamily: 'Archivo, Archivo Ext', color: 'white', backgroundColor: ink, backgroundImage: `radial-gradient(circle at 100% 0%, ${rgba(accent, 0.45)}, rgba(27,35,80,0) 55%)`, padding: '40px 72px 0' },
     h('div', { display: 'flex', height: ogHeight - 150, alignItems: 'center' }, ...content),
     h('div', { display: 'flex', position: 'absolute', left: 72, bottom: 40, alignItems: 'center', fontSize: 22, color: 'rgba(255,255,255,0.65)' },
-      h('div', { display: 'flex', fontWeight: 900, fontSize: 30, color: 'white', letterSpacing: -0.5 }, 'b', h('span', { color: accent }, '••'), 'kmd'),
-      branding ? h('div', { marginLeft: 18, paddingLeft: 18, borderLeft: '2px solid rgba(255,255,255,0.25)' }, clamp(branding, 70)) : ''));
+      bookmd ? h('div', { display: 'flex', fontWeight: 900, fontSize: 30, color: 'white', letterSpacing: -0.5 }, 'b', h('span', { color: accent }, '••'), 'kmd') : '',
+      branding ? h('div', bookmd ? { marginLeft: 18, paddingLeft: 18, borderLeft: '2px solid rgba(255,255,255,0.25)' } : { fontSize: 26, fontWeight: 600, color: 'white' }, clamp(branding, 70)) : ''));
 }
 
-function bookCard(course: Course, image: string | null, branding: string): Node {
-  return panel(branding,
+function bookCard(course: Course, image: string | null, frame: Frame): Node {
+  return panel(frame,
     cover(course, image, 270),
     h('div', { display: 'flex', flexDirection: 'column', width: ogWidth - 144 - 270 - 64, marginLeft: 64 },
-      course.subtitle ? h('div', { fontSize: 26, fontWeight: 600, color: '#fdba74', marginBottom: 14 }, clamp(course.subtitle, 70)) : '',
+      course.subtitle ? h('div', { fontSize: 26, fontWeight: 600, color: rgba(frame.accent, 1), marginBottom: 14 }, clamp(course.subtitle, 70)) : '',
       h('div', { fontSize: course.name.length > 40 ? 52 : 64, fontWeight: 900, lineHeight: 1.05, letterSpacing: -1 }, clamp(course.name, 90)),
       course.authors.length ? h('div', { marginTop: 22, fontSize: 28, color: 'rgba(255,255,255,0.8)' }, clamp(course.authors.join(', '), 80)) : '',
       course.intro ? h('div', { marginTop: 22, fontSize: 22, lineHeight: 1.45, color: 'rgba(255,255,255,0.6)' }, clamp(course.intro, 150)) : ''));
 }
 
-function collectionCard(title: string, intro: string, books: { course: Course; image: string | null }[], branding: string): Node {
-  return panel(branding,
+function collectionCard(title: string, intro: string, books: { course: Course; image: string | null }[], frame: Frame): Node {
+  return panel(frame,
     h('div', { display: 'flex', flexDirection: 'column', width: books.length ? ogWidth - 144 - 460 : ogWidth - 144, marginRight: books.length ? 40 : 0 },
       h('div', { fontSize: title.length > 24 ? 64 : 84, fontWeight: 900, lineHeight: 1, textTransform: 'uppercase', letterSpacing: -1 }, clamp(title, 60)),
       intro ? h('div', { marginTop: 28, fontSize: 26, lineHeight: 1.45, color: 'rgba(255,255,255,0.7)' }, clamp(intro, 170)) : ''),
@@ -101,13 +103,13 @@ async function png(node: Node): Promise<Buffer> {
 
 /** Draws the share images into `output/og/`; `staticDir` holds the content assets (the books' images). */
 export async function writeOgImages(graph: ContentGraph, output: string, staticDir: string, base: string): Promise<number> {
-  const branding = graph.branding ?? '';
+  const frame: Frame = { branding: graph.branding ?? '', accent: graph.theme?.accent ?? '#ea580c', bookmd: graph.theme?.footer.bookmd ?? true };
   const images = new Map(await Promise.all(graph.courses.map(async course => [course.slug, await coverImage(course, staticDir, base)] as const)));
   const front = graph.pages.find(page => page.slug === '');
-  const jobs: [string, Node][] = graph.courses.map(course => [ogPath(course.slug), bookCard(course, images.get(course.slug) ?? null, branding)]);
+  const jobs: [string, Node][] = graph.courses.map(course => [ogPath(course.slug), bookCard(course, images.get(course.slug) ?? null, frame)]);
   if (front) {
     const intro = front.text.startsWith(front.title) ? front.text.slice(front.title.length) : front.text;
-    jobs.push([ogPath(null), collectionCard(front.title, intro.trim(), graph.courses.slice(0, 3).map(course => ({ course, image: images.get(course.slug) ?? null })), branding)]);
+    jobs.push([ogPath(null), collectionCard(front.title, intro.trim(), graph.courses.slice(0, 3).map(course => ({ course, image: images.get(course.slug) ?? null })), frame)]);
   }
   for (const [path, node] of jobs) {
     const file = resolve(output, path.slice(1));

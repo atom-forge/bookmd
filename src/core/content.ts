@@ -69,7 +69,10 @@ export function normalizeTag(tag: string): string {
   return tag.trim().toLocaleLowerCase('hu').normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/gu, ' ');
 }
 
-export type ContentGraph = { branding?: string; exportManifest?: { course: string; source: string; number: number[]; filename: string }[]; pages: ContentPage[]; navigation: NavItem[]; courses: Course[] };
+import { defaultTheme, type Theme } from './theme';
+export { defaultTheme, type Theme };
+
+export type ContentGraph = { branding?: string; theme?: Theme; exportManifest?: { course: string; source: string; number: number[]; filename: string }[]; pages: ContentPage[]; navigation: NavItem[]; courses: Course[] };
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 const safeSchemes = new Set(['http', 'https', 'mailto', 'tel']);
 const external = /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i;
@@ -434,6 +437,7 @@ export async function processContent(source: ContentSource, entrypoint: string, 
   const catalog = await document(start);
   if (catalog.metadata.branding !== undefined && typeof catalog.metadata.branding !== 'string') throw new Error(`Invalid branding in ${start}: expected text`);
   graph.branding = typeof catalog.metadata.branding === 'string' ? catalog.metadata.branding.trim() : '';
+  graph.theme = await themeOf(catalog.metadata.theme, start, async logo => /^https:\/\//i.test(logo) ? logo : await asset(await target(start, logo), 'embed'));
   const bookKey = bookListKey(catalog.metadata, start);
   const coursePaths = referencePaths(catalog.metadata[bookKey], bookKey, start);
   for (const path of coursePaths) {
@@ -740,3 +744,48 @@ export async function processContent(source: ContentSource, entrypoint: string, 
   return graph;
 }
 
+
+/**
+ * The `theme` of a collection's entry file: `font` (a Google Fonts family), `accent` (`#rrggbb`), `logo` (an https
+ * address or a file next to the entry file) and `footer` (`bookmd: false` hides "Built with BookMD"; `text`; `links`, a
+ * list of `{ label, url }`). Anything else is a build error, so that a typo does not pass unnoticed.
+ */
+export async function themeOf(value: unknown, file: string, logoUrl: (logo: string) => Promise<string>): Promise<Theme> {
+  const theme = defaultTheme();
+  if (value === undefined || value === null) return theme;
+  const fail = (what: string): never => { throw new Error(`Invalid theme in ${file}: ${what}`); };
+  if (typeof value !== 'object' || Array.isArray(value)) fail('expected an object');
+  const data = value as Record<string, unknown>;
+  for (const key of Object.keys(data)) if (!['font', 'accent', 'logo', 'footer'].includes(key)) fail(`unknown key ${key}`);
+  const text = (v: unknown, what: string, max: number) => {
+    if (v === undefined || v === null) return '';
+    if (typeof v !== 'string' || v.trim().length > max) fail(`${what} must be text of at most ${max} characters`);
+    return (v as string).trim();
+  };
+  const font = text(data.font, 'font', 60);
+  if (font && !/^[\p{L}\p{N} ]+$/u.test(font)) fail('font must be the name of a Google Fonts family');
+  theme.font = font || null;
+  const accent = text(data.accent, 'accent', 7);
+  if (accent && !/^#[0-9a-f]{6}$/i.test(accent)) fail('accent must be a colour like #1d4ed8');
+  theme.accent = accent ? accent.toLowerCase() : null;
+  const logo = text(data.logo, 'logo', 500);
+  theme.logo = logo ? await logoUrl(logo) : null;
+  if (data.footer !== undefined && data.footer !== null) {
+    if (typeof data.footer !== 'object' || Array.isArray(data.footer)) fail('footer must be an object');
+    const footer = data.footer as Record<string, unknown>;
+    for (const key of Object.keys(footer)) if (!['bookmd', 'text', 'links'].includes(key)) fail(`unknown footer key ${key}`);
+    if (footer.bookmd !== undefined && typeof footer.bookmd !== 'boolean') fail('footer.bookmd must be true or false');
+    theme.footer.bookmd = footer.bookmd !== false;
+    theme.footer.text = text(footer.text, 'footer.text', 300);
+    const links = footer.links ?? [];
+    if (!Array.isArray(links) || links.length > 8) fail('footer.links must be a list of at most 8 links');
+    theme.footer.links = (links as unknown[]).map((link, i) => {
+      if (!link || typeof link !== 'object') fail(`footer.links[${i}] must be { label, url }`);
+      const { label, url } = link as Record<string, unknown>;
+      const l = text(label, `footer.links[${i}].label`, 60), u = text(url, `footer.links[${i}].url`, 500);
+      if (!l || !/^(https?:\/\/|mailto:)\S+$/i.test(u)) fail(`footer.links[${i}] needs a label and an http(s) or mailto address`);
+      return { label: l, url: u };
+    });
+  }
+  return theme;
+}

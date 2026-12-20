@@ -2,11 +2,13 @@
   import DocumentPage from './DocumentPage.svelte';
   import catalog from '$lib/generated/catalog.json';
   import type { PortalPageData } from '$lib/portal-page';
+  import { defaultTheme } from '../../core/theme';
   let { status = 404 }: { status?: number } = $props();
   const data = $derived({
     page: { ...catalog.page, title: status === 404 ? 'Page not found' : 'Something went wrong' },
     course: null,
     branding: catalog.branding || '',
+    theme: catalog.theme ?? defaultTheme(),
     courseTree: [],
     courses: catalog.courses,
     titleHeading: null,
@@ -17,7 +19,7 @@
     next: null,
     previousFromParent: false,
     nextFromParent: false,
-        nextToChild: false
+    nextToChild: false
   } satisfies PortalPageData);
 </script>
 <DocumentPage {data}/>

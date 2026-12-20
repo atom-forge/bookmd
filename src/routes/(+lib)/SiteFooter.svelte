@@ -1,6 +1,22 @@
-<!-- The foot of every page: what made the site, and a way to support it. -->
-<footer class="border-frame text-muted-contrast mx-3 mt-16 mb-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t pt-6 text-xs sm:mx-6">
-  <a class="hover:text-accent" href="https://bookmd.atomforge.eu" rel="noopener">Built with BookMD</a>
-  <span aria-hidden="true">·</span>
-  <a class="hover:text-accent" href="https://github.com/sponsors/atom-forge" rel="noopener"><span aria-hidden="true">♥</span> Support BookMD</a>
+<script lang="ts">
+  import type { Theme } from '../../core/theme';
+  // The foot of every page: the collection's own text and links, and (unless the collection hides it) what made the
+  // site with a way to support it.
+  let { footer }: { footer: Theme['footer'] } = $props();
+</script>
+
+<footer class="border-frame text-muted-contrast mx-3 mt-16 mb-6 flex flex-col items-center gap-2 border-t pt-6 text-xs sm:mx-6">
+  {#if footer.text || footer.links.length}
+    <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+      {#if footer.text}<span class="whitespace-pre-line text-center">{footer.text}</span>{/if}
+      {#each footer.links as link (link.url)}<a class="hover:text-accent underline-offset-2 hover:underline" href={link.url} rel="noopener">{link.label}</a>{/each}
+    </div>
+  {/if}
+  {#if footer.bookmd}
+    <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+      <a class="hover:text-accent" href="https://bookmd.atomforge.eu" rel="noopener">Built with BookMD</a>
+      <span aria-hidden="true">·</span>
+      <a class="hover:text-accent" href="https://github.com/sponsors/atom-forge" rel="noopener"><span aria-hidden="true">♥</span> Support BookMD</a>
+    </div>
+  {/if}
 </footer>

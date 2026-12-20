@@ -8,8 +8,8 @@
 
   // The bar of every page, floating over it: the collection (logo and its name), the open book, search, theme; on a
   // narrow screen the button of the book's contents.
-  let { branding = '', course = null, onmenu, onsearch }: {
-    branding?: string; course?: PortalPageData['course']; onmenu?: () => void; onsearch: () => void;
+  let { branding = '', logo = null, course = null, onmenu, onsearch }: {
+    branding?: string; logo?: string | null; course?: PortalPageData['course']; onmenu?: () => void; onsearch: () => void;
   } = $props();
   const theme = getThemeManager();
   const href = usePageHref();
@@ -21,9 +21,13 @@
       <button type="button" class="hover:bg-canvas-contrast/6 ml-2.5 grid size-11 shrink-0 place-items-center rounded-full lg:hidden" aria-label="Contents" onclick={onmenu}><Icon icon={Menu} size="5"/></button>
     {/if}
     <a class="flex min-w-0 shrink-0 flex-col justify-center hover:opacity-90 {course && onmenu ? 'ml-1 lg:ml-6' : 'ml-6'}" href={href('')} title="All books">
-      <img src={logoLight} alt="BookMD" class="h-6 w-auto self-start dark:hidden"/>
-      <img src={logoDark} alt="BookMD" class="hidden h-6 w-auto self-start dark:block"/>
-      {#if branding}<span class="text-muted-contrast mt-0.5 max-w-48 truncate text-[10px] leading-tight tracking-wide uppercase" title={branding}>{branding}</span>{/if}
+      {#if logo}
+        <img src={logo} alt={branding || 'Logo'} class="h-8 max-w-44 w-auto self-start object-contain"/>
+      {:else}
+        <img src={logoLight} alt="BookMD" class="h-6 w-auto self-start dark:hidden"/>
+        <img src={logoDark} alt="BookMD" class="hidden h-6 w-auto self-start dark:block"/>
+      {/if}
+      {#if branding && !logo}<span class="text-muted-contrast mt-0.5 max-w-48 truncate text-[10px] leading-tight tracking-wide uppercase" title={branding}>{branding}</span>{/if}
     </a>
     {#if course}
       <span class="bg-frame mx-2 hidden h-7 w-px shrink-0 sm:block" aria-hidden="true"></span>
