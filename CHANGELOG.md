@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Changed
 
 - A new look, the same as the BookMD website's: a floating header, the wide Archivo face for the headings, the orange accent, rounded cards, in light and dark.
