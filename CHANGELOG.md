@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
 ### Added
 
 - Share images: `bookmd build` draws a 1200×630 picture for the collection (its title, introduction and first books) and for every book (its cover, title, authors and introduction) into `og/`. The pages carry Open Graph and Twitter card tags; the image and the canonical address need the site's public address, `SITE_URL` (or `siteUrl` in `portal.config.ts`). The publishing guide's workflow sets it from GitHub Pages.
