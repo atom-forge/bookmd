@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A collection with no books builds (the catch-all page is not reached when nothing links to it).
+
 ## [0.5.5] - 2026-12-21
 
 ### Fixed

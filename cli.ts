@@ -106,7 +106,7 @@ await cp(resolve(engine, 'tsconfig.json'), resolve(work, 'tsconfig.json'));
 await writeFile(resolve(work, 'package.json'), JSON.stringify({ type: 'module', private: true }));
 await writeFile(resolve(work, 'svelte.config.js'), `import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-export default { preprocess: vitePreprocess(), kit: { paths: { base: ${JSON.stringify(base)} }, adapter: adapter({ pages: ${JSON.stringify(output)}, assets: ${JSON.stringify(output)} }), prerender: { entries: ['*'] } } };
+export default { preprocess: vitePreprocess(), kit: { paths: { base: ${JSON.stringify(base)} }, adapter: adapter({ pages: ${JSON.stringify(output)}, assets: ${JSON.stringify(output)} }), prerender: { entries: ['*'], handleUnseenRoutes: 'ignore' } } };
 `);
 const settings = { contentRoot, entrypoint: config.entrypoint, title: config.title };
 await writeFile(resolve(work, 'vite.config.ts'), `import { sveltekit } from '@sveltejs/kit/vite';
