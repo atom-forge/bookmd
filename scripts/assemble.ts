@@ -4,13 +4,17 @@ import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { bookListKey } from '../src/core/book-list';
 import { isSourceRef } from '../src/core/source-ref';
 import { checkout, defaultTransport, fallbackVariant, syncSources, type CheckedOut, type GitTransport, type Pins } from './git-source';
+import type { GitVersions } from './registry';
 
 const frontmatter = /^﻿?---\r?\n((?:[^\n]*\n)*?)---(?:\r?\n|$)/;
 /** URL-safe course identifier: lower-case words joined by single hyphens. */
 export const courseIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const reserved = new Set(['_app', '404', '@dev', 'content-assets', 'assets', 'static', 'favicon.ico']);
 
-export type AssembledSource = { id: string; source: string; commit: string };
+/** A book from Git: its folder in the generated content (`id`), its address when it differs (an archived version), the source and the commit. */
+export type AssembledSource = { id: string; route?: string; source: string; commit: string };
+/** The versions of a Git book in the site: the version it shows, and the archived versions under it. */
+export type AssembledVersions = { route: string; version: string | null; archive: { route: string; label: string; version: string }[] };
 export type Assembly = {
   /** Content root to process: the original one, or a generated one that contains the external courses. */
   contentRoot: string;
@@ -24,6 +28,8 @@ export type Assembly = {
   skipped: { source: string; reason: string }[];
   /** Books whose planned commit is broken and that were built from their last good commit instead. */
   fallbacks: { source: string; planned: string; used: string; reason: string }[];
+  /** The books with a version or archived versions (the version archive). */
+  versions: AssembledVersions[];
 };
 /** Checks that one book builds on its own; throws a description of the first problem. */
 export type BookValidator = (checked: CheckedOut, id: string) => Promise<void>;
@@ -69,8 +75,8 @@ const synced = new Map<string, CheckedOut[]>();
  * `<work>/content`, with each external course under its own id. Registries without Git
  * entries are processed in place. The versioned local content is never written.
  */
-export async function assemble(config: { contentRoot: string; entrypoint: string }, work: string, entries: string[], options: { transport?: GitTransport; refresh?: boolean; pins?: Pins; fallbacks?: Pins; validate?: BookValidator; slugs?: Map<string, string> } = {}): Promise<Assembly> {
-  if (!entries.length) return { contentRoot: config.contentRoot, entrypoint: config.entrypoint, sealed: [], mounts: [], sources: [], skipped: [], fallbacks: [] };
+export async function assemble(config: { contentRoot: string; entrypoint: string }, work: string, entries: string[], options: { transport?: GitTransport; refresh?: boolean; pins?: Pins; fallbacks?: Pins; validate?: BookValidator; slugs?: Map<string, string>; versions?: GitVersions } = {}): Promise<Assembly> {
+  if (!entries.length) return { contentRoot: config.contentRoot, entrypoint: config.entrypoint, sealed: [], mounts: [], sources: [], skipped: [], fallbacks: [], versions: [] };
   let checkouts = options.refresh === false ? synced.get(work) : undefined;
   if (!checkouts) { checkouts = await syncSources(entries, work, options.transport, options.pins); synced.set(work, checkouts); }
   const ids = new Map<string, string>();
@@ -80,10 +86,21 @@ export async function assemble(config: { contentRoot: string; entrypoint: string
   const included: (CheckedOut | null)[] = [];
   const local = new Set((await readdir(config.contentRoot)).map(name => name.toLowerCase().replace(/\.md$/, '')));
 
+  // the folder (id) of every included book by its source: an archived version lives under its book
+  const idBySource = new Map<string, string>();
+  const versions = new Map<string, AssembledVersions>();
   /** The id of a book that builds on its own; null when its author has not approved publication. */
-  async function prepare(checked: CheckedOut): Promise<string | null> {
+  async function prepare(checked: CheckedOut, archived: { parent: string; label: string } | undefined): Promise<string | null> {
     const metadata = await entryMetadata(checked);
     if (!isApproved(checked, metadata)) return null;
+    // An archived version: in a folder of its own, served under its book's address (`<book>/v1`).
+    if (archived) {
+      const parent = idBySource.get(archived.parent);
+      if (!parent) throw new Error('the version the collection shows is left out, so its archive is too');
+      const id = `${parent}--${archived.label.replace(/\./g, '-')}`;
+      await options.validate?.(checked, id);
+      return id;
+    }
     // The collection names the book; otherwise the author's id, otherwise the folder or the repository.
     const given = options.slugs?.get(checked.normalized.toLowerCase());
     const id = given !== undefined ? validateCourseId(given, `${checked.normalized} (slug in the books list)`)
@@ -94,8 +111,10 @@ export async function assemble(config: { contentRoot: string; entrypoint: string
   const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
   for (const planned of checkouts) {
+    const key = planned.normalized.toLowerCase();
+    const archived = options.versions?.archived.get(key);
     let chosen: CheckedOut | null = planned, id: string | null = null, failure: string | null = null;
-    try { id = await prepare(planned); }
+    try { id = await prepare(planned, archived); }
     catch (error) {
       failure = message(error);
       chosen = null;
@@ -103,7 +122,7 @@ export async function assemble(config: { contentRoot: string; entrypoint: string
       if (commit && commit !== planned.commit) {
         try {
           const earlier = await checkout({ ...planned, commit, refKind: 'commit' }, work, options.transport ?? defaultTransport(), fallbackVariant);
-          id = await prepare(earlier);
+          id = await prepare(earlier, archived);
           if (id) { chosen = earlier; fallbacks.push({ source: planned.normalized, planned: planned.commit, used: commit, reason: failure }); }
         } catch { /* no usable earlier version */ }
       }
@@ -118,7 +137,16 @@ export async function assemble(config: { contentRoot: string; entrypoint: string
     if (local.has(id)) throw new Error(`${planned.normalized}: course id "${id}" collides with local content "${id}"; give the book another address with "slug" in the books list`);
     ids.set(id, planned.normalized);
     included.push(chosen);
-    sources.push({ id, source: planned.normalized, commit: chosen.commit });
+    idBySource.set(key, id);
+    if (archived) {
+      const route = `${idBySource.get(archived.parent)}/${archived.label}`;
+      sources.push({ id, route, source: planned.normalized, commit: chosen.commit });
+      versions.get(archived.parent)?.archive.push({ route, label: archived.label, version: archived.version });
+    } else {
+      sources.push({ id, source: planned.normalized, commit: chosen.commit });
+      const shown = options.versions?.shown.get(key) ?? null;
+      versions.set(key, { route: id, version: shown, archive: [] });
+    }
   }
   const output = resolve(work, 'content');
   await rm(output, { recursive: true, force: true });
@@ -136,13 +164,28 @@ export async function assemble(config: { contentRoot: string; entrypoint: string
   const metadata = parseYaml(match[1]) as Record<string, unknown>;
   const key = bookListKey(metadata, config.entrypoint);
   let next = 0, nextReady = 0;
-  metadata[key] = (metadata[key] as (string | { source: string })[]).flatMap(item => {
+  // every Git book becomes a local reference to its folder, followed by its archived versions (the checkouts' order)
+  metadata[key] = (metadata[key] as (string | { source: string; archive?: unknown[] })[]).flatMap(item => {
     const entry = typeof item === 'string' ? item : item.source;
     if (!isSourceRef(entry)) return [entry];
-    const checked = included[next++];
-    return checked ? [`${sources[nextReady++].id}/${entryPath(checked)}`] : [];
+    const count = 1 + (typeof item === 'object' && Array.isArray(item.archive) ? item.archive.length : 0);
+    const paths: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const checked = included[next++];
+      if (checked) paths.push(`${sources[nextReady++].id}/${entryPath(checked)}`);
+    }
+    return paths;
   });
   await writeFile(registry, `---\n${stringifyYaml(metadata)}---\n${text.slice(match[0].length)}`);
   await writeFile(resolve(work, 'course-sources.json'), JSON.stringify({ schemaVersion: 1, sources }, null, 2) + '\n');
-  return { contentRoot: output, entrypoint: config.entrypoint, sealed: sources.map(source => '/' + source.id), mounts: ready.map((checked, index) => ({ directory: ['/' + sources[index].id, ...bookPath(checked)].join('/'), route: sources[index].id })), sources, skipped, fallbacks };
+  return {
+    contentRoot: output,
+    entrypoint: config.entrypoint,
+    sealed: sources.map(source => '/' + source.id),
+    mounts: ready.map((checked, index) => ({ directory: ['/' + sources[index].id, ...bookPath(checked)].join('/'), route: sources[index].route ?? sources[index].id })),
+    sources,
+    skipped,
+    fallbacks,
+    versions: [...versions.values()].filter(v => v.version || v.archive.length)
+  };
 }

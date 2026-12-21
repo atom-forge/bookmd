@@ -17,7 +17,7 @@ export function portalPage(graph: ContentGraph, slug = '') {
       const path = breadcrumbPath(tree, item.slug);
       return path.some(parent => parent.slug === course.slug);
     }) : [],
-    courses: page.slug === '' ? graph.courses : [],
+    courses: page.slug === '' ? graph.courses.filter(course => !course.archiveOf) : [],
     titleHeading,
     articleHtml: page.html,
     breadcrumb: breadcrumbPath(tree, page.inTree ? page.slug : course?.slug || ''),

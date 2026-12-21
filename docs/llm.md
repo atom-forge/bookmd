@@ -83,7 +83,7 @@ Title order: the title in the parent's `children` link, then `title`, then the f
 
 ## Included books (another GitHub repository)
 
-A line in `books`: `<ref>@github.com/<owner>/<repo>/<path-to-entry.md>`, where `<ref>` is a branch, a tag or a full commit SHA. The entry file's folder is the book's root. The address of the book is the `slug` of the line (written as an object `- source: "…"` and `slug: name`), else the `id` of the entry file, else the name of its folder. A private repository additionally needs `publish: true` in the entry file's frontmatter.
+A line in `books`: `<ref>@github.com/<owner>/<repo>/<path-to-entry.md>`, where `<ref>` is a branch, a tag or a full commit SHA. The entry file's folder is the book's root. The address of the book is the `slug` of the line (written as an object `- source: "…"` and `slug: name`), else the `id` of the entry file, else the name of its folder. A private repository additionally needs `publish: true` in the entry file's frontmatter. The object form may also give `version` (the version shown, e.g. `"2.3"`) and `archive`: a list of `{ label: v1 | v2.5, version, source }`, older versions built under `/<book>/<label>/`, left out of the catalogue and the search, with a version picker.
 
 If an included book does not build, the site still builds: the book's last published version is used, or the book is left out, with a warning.
 

@@ -48,7 +48,14 @@ export type Course = {
   language: string; tags: string[]; contentTags: string[]; intro: string; image: string | null;
   /** The cover's colour (`color`, a hex colour), shown when there is no image; null: one drawn from the title. */
   color: string | null;
+  /** The version the collection shows (from the BookMD registry), e.g. `2.5`. */
+  version?: string | null;
+  /** An older version kept in the collection's version archive: the slug of the book it belongs to. */
+  archiveOf?: string | null;
+  /** Every version of the book in the site, the shown one first (set on the book and on its archived versions). */
+  versions?: CourseVersion[];
 };
+export type CourseVersion = { slug: string; label: string; version: string | null; current: boolean };
 /** `author` is one name or a list of names. */
 export function authorList(value: unknown, file: string): string[] {
   if (value === undefined || value === null || value === '') return [];

@@ -5,6 +5,7 @@
   import Article from './DocumentPage/Article.svelte';
   import type { PortalPageData } from '$lib/portal-page';
   import BookHome from './DocumentPage/BookHome.svelte';
+  import VersionPicker from './DocumentPage/VersionPicker.svelte';
   import CourseCatalog from './DocumentPage/CourseCatalog.svelte';
   import CourseNavigation from './DocumentPage/CourseNavigation.svelte';
   import DocumentBreadcrumb from './DocumentPage/DocumentBreadcrumb.svelte';
@@ -42,6 +43,8 @@
   const navigationContext = $derived(data.page.inTree ? data.page.slug : displayedPath.at(-1)?.slug || data.course?.slug || '');
   const front = $derived(data.page.slug === '');
   const bookHome = $derived(data.course !== null && data.page.slug === data.course.slug);
+  // an older version kept in the version archive: readable, but left out of the search
+  const archived = $derived(Boolean(data.course?.archiveOf));
   // Share data (Open Graph): the image of the collection or of the book, drawn by the build; absolute addresses need
   // the site's public address, so without one there is no image and no canonical address.
   const site = __BOOKMD_SITE_URL__;
@@ -89,14 +92,15 @@
       <div class="mx-auto max-w-[46rem]">
         {#if bookHome && data.course}
           <BookHome course={data.course} {chapters} first={data.next}/>
-          <article class="mt-12 w-full min-w-0 [&_.prose]:max-w-none" lang={data.course.language} data-pagefind-body data-pagefind-meta="book:{data.course.name}">
+          <article class="mt-12 w-full min-w-0 [&_.prose]:max-w-none" lang={data.course.language} data-pagefind-body={archived ? undefined : ''} data-pagefind-meta="book:{data.course.name}">
             <h1 class="sr-only" data-pagefind-meta="title">{data.page.title}</h1>
             <Article html={data.articleHtml} dark={theme.dark} hideTitle/>
           </article>
         {:else}
+          {#if data.course?.archiveOf}<VersionPicker course={data.course} select={false}/>{/if}
           <DocumentBreadcrumb page={data.page} path={displayedPath}/>
           <DocumentMetadata page={data.page} course={data.course}/>
-          <article class="w-full min-w-0 [&_.prose]:max-w-none" lang={data.course?.language} data-pagefind-body data-pagefind-meta={data.course ? `book:${data.course.name}` : undefined}>
+          <article class="w-full min-w-0 [&_.prose]:max-w-none" lang={data.course?.language} data-pagefind-body={archived ? undefined : ''} data-pagefind-meta={data.course ? `book:${data.course.name}` : undefined}>
             <Article html={data.articleHtml} dark={theme.dark}/>
           </article>
           <PageConcepts requires={data.page.requires} teaches={data.page.teaches} class="mt-10 xl:hidden"/>

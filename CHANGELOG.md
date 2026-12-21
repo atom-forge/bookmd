@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The version archive: a Git book in the `books` list may give the version it shows (`version`) and older versions to keep (`archive: [{ label, version, source }]`). They are built under `/<book>/<label>/`, left out of the catalogue and the search, and reachable through a version picker; their pages lead to the current version.
+
 ## [0.4.0] - 2026-12-20
 
 ### Added

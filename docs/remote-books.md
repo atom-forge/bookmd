@@ -70,6 +70,25 @@ The address of a book is, in this order:
 
 A name is made of lower-case letters, digits and single hyphens (accents are removed, other characters become hyphens). If two books want the same address, or the address collides with a folder of your `content/`, the build tells you to set a `slug`. Changing the `slug` changes the address of the book, so choose it once: the author cannot change it by editing the book.
 
+### Versions and the version archive
+
+An item can also say which version of the book it shows, and keep older versions readable next to it:
+
+```md
+---
+books:
+  - source: "3f2a…@github.com/colleague/courses/web2/book.md"
+    slug: web
+    version: "2.3"
+    archive:
+      - label: v1
+        version: "1.68"
+        source: "9c1d…@github.com/colleague/courses/web/book.md"
+---
+```
+
+Each archived version is built under the book's address (`/web/v1/`) from its own source. It is not listed in the catalogue and not searched; its pages say it is an older version and lead to the current one, and the book's start page has a version picker. A label is `v` and a major version (`v1`) or a major and minor version (`v2.5`). The BookMD registry writes these keys for collections whose plan has the version archive; by hand they are rarely needed.
+
 ## How does an included book update?
 
 On every run the build downloads one specific commit, after resolving the ref. Therefore:

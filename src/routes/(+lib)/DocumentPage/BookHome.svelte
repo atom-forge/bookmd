@@ -3,6 +3,7 @@
   import { ArrowRight } from 'lucide-svelte';
   import { usePageHref } from '../page-href';
   import BookCover from '../BookCover.svelte';
+  import VersionPicker from './VersionPicker.svelte';
   import type { NavItem } from '../../../core/content';
   import type { PortalPageData } from '$lib/portal-page';
 
@@ -12,6 +13,7 @@
   const info = $derived([course.released ? `Released ${course.released}` : '', course.copyright, course.license].filter(Boolean));
 </script>
 
+<VersionPicker {course}/>
 <section class="grid items-start gap-8 sm:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[14rem_minmax(0,1fr)]">
   <div class="w-40 sm:w-auto"><BookCover title={course.name} authors={course.authors} image={course.image} color={course.color} language={course.language} size="lg"/></div>
   <div class="min-w-0">

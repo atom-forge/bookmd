@@ -4,8 +4,8 @@ import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assemble, defaultSlug, isApproved, validateCourseId, type BookValidator } from './assemble';
-import { buildGraph, bookValidator } from './content';
-import { gitEntries, gitSlugs, registryEntries } from './registry';
+import { buildGraph, bookValidator, markVersions } from './content';
+import { gitEntries, gitSlugs, gitVersions, registryEntries } from './registry';
 import { registryCourses } from './plan';
 import type { GitTransport } from './git-source';
 
@@ -234,5 +234,38 @@ describe('the address of an included book belongs to the collection', () => {
   test('the collision message points to the slug', async () => {
     const dir = await local('dup2', registry('main@github.com/o/ext/site/course.md', 'main@github.com/p/ext/site/course.md'));
     await expect(assemble({ contentRoot: dir, entrypoint: 'courses.md' }, join(work, 'wdup2'), await gitEntries(dir, 'courses.md'), { transport })).rejects.toThrow('"slug"');
+  });
+});
+
+describe('the version archive', () => {
+  test('older versions are built under the book, out of the catalogue, and every version knows the others', async () => {
+    const dir = join(work, 'remote', 'versions');
+    await mkdir(join(dir, 'web'), { recursive: true });
+    await writeFile(join(dir, 'web/book.md'), '---\nname: Web\nlanguage: en\nchildren: ["[[lesson.md]]"]\n---\n# Web\n');
+    await writeFile(join(dir, 'web/lesson.md'), '# Old lesson\n');
+    git(dir, 'init', '-q', '-b', 'main'); git(dir, 'config', 'uploadpack.allowAnySHA1InWant', 'true'); git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'v1');
+    const old = git(dir, 'rev-parse', 'HEAD');
+    await mkdir(join(dir, 'web2'), { recursive: true });
+    await writeFile(join(dir, 'web2/book.md'), '---\nname: Web\nlanguage: en\nchildren: ["[[lesson.md]]"]\n---\n# Web\n');
+    await writeFile(join(dir, 'web2/lesson.md'), '# New lesson\n');
+    git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'v2');
+    const now = git(dir, 'rev-parse', 'HEAD');
+    const site = await local('archive', `---\nbooks:\n  - source: "${now}@github.com/o/versions/web2/book.md"\n    slug: web\n    version: "2.3"\n    archive:\n      - label: v1\n        version: "1.68"\n        source: "${old}@github.com/o/versions/web/book.md"\n---\n# Catalog\n`);
+    const out = join(work, 'w-archive');
+    const assembly = await assemble({ contentRoot: site, entrypoint: 'courses.md' }, out, await gitEntries(site, 'courses.md'), { transport, slugs: await gitSlugs(site, 'courses.md'), versions: await gitVersions(site, 'courses.md') });
+    const graph = await buildGraph(assembly.contentRoot, assembly.entrypoint, '', join(out, 'assets'), 'T', assembly.sealed, assembly.mounts);
+    markVersions(graph, assembly.versions);
+    expect(graph.pages.find(p => p.slug === 'web/lesson')?.title).toBe('New lesson');
+    expect(graph.pages.find(p => p.slug === 'web/v1/lesson')?.title).toBe('Old lesson');
+    const web = graph.courses.find(c => c.slug === 'web')!;
+    const v1 = graph.courses.find(c => c.slug === 'web/v1')!;
+    expect(web.version).toBe('2.3');
+    expect(v1).toMatchObject({ archiveOf: 'web', version: '1.68' });
+    expect(web.versions?.map(v => [v.slug, v.version, v.current])).toEqual([['web', '2.3', true], ['web/v1', '1.68', false]]);
+    expect(v1.versions).toEqual(web.versions);
+  });
+  test('a malformed archive is an error of the books list', async () => {
+    const site = await local('bad-archive', `---\nbooks:\n  - source: "main@github.com/o/ext/site/course.md"\n    archive:\n      - label: old\n        version: "1"\n        source: "main@github.com/o/noid/course.md"\n---\n`);
+    await expect(registryEntries(site, 'courses.md')).rejects.toThrow('an archived version is');
   });
 });

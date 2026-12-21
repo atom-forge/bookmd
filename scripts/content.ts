@@ -2,10 +2,10 @@ import { readFile, readdir, writeFile, mkdir, copyFile, realpath, rm, cp, mkdtem
 import { hostFont } from './theme-font';
 import { resolve, relative, extname, sep, isAbsolute, basename } from 'node:path';
 import { createHash } from 'node:crypto';
-import { processContent, type ContentGraph } from '../src/core/content';
-import { assemble, bookPath, type Assembly, type BookValidator } from './assemble';
+import { processContent, type ContentGraph, type CourseVersion } from '../src/core/content';
+import { assemble, bookPath, type Assembly, type AssembledVersions, type BookValidator } from './assemble';
 import type { Pins } from './git-source';
-import { gitEntries, gitSlugs } from './registry';
+import { gitEntries, gitSlugs, gitVersions } from './registry';
 export * from '../src/core/content';
 
 export async function buildGraph(contentRoot: string, entrypoint: string, base = '', assetDir = resolve('static/content-assets'), titleFallback = 'BookMD', sealed: string[] = [], mounts: { directory: string; route: string }[] = []): Promise<ContentGraph> {
@@ -79,18 +79,43 @@ export async function reportAssembly(assembly: Pick<Assembly, 'skipped' | 'fallb
   if (lines.length && process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `**Books that need attention:**\n\n${lines.map(line => `- ${line.replace(/\r?\n/g, ' ')}`).join('\n')}\n\n`).catch(() => {});
 }
 
+/**
+ * The version archive: a book's archived versions are courses of their own (`<book>/v1`), left out of the catalogue
+ * and the search; the book and each of them know every version, for the version picker.
+ */
+export function markVersions(graph: ContentGraph, versions: AssembledVersions[]) {
+  for (const book of versions) {
+    const course = graph.courses.find(c => c.slug === book.route);
+    if (!course) continue;
+    const list: CourseVersion[] = [
+      { slug: book.route, label: book.version ? `v${book.version}` : 'current', version: book.version, current: true },
+      ...book.archive.filter(a => graph.courses.some(c => c.slug === a.route)).map(a => ({ slug: a.route, label: a.label, version: a.version, current: false }))
+    ];
+    course.version = book.version;
+    course.versions = list.length > 1 ? list : undefined;
+    for (const archived of book.archive) {
+      const old = graph.courses.find(c => c.slug === archived.route);
+      if (!old) continue;
+      old.archiveOf = book.route;
+      old.version = archived.version;
+      old.versions = list;
+    }
+  }
+}
+
 export async function generate(config: { contentRoot: string; entrypoint: string; title?: string }, workRoot = process.cwd(), base = process.env.BASE_PATH || '', options: { refresh?: boolean; pins?: Pins; fallbacks?: Pins } = {}) {
   const output = (path: string) => resolve(workRoot, path);
   await rm(output('static/content-assets'), { recursive: true, force: true });
   // Git course sources are downloaded and combined with the local content first. A book that does not build is
   // replaced by its last good version, or left out, so it cannot hold back the others.
-  const assembly = await assemble(config, workRoot, await gitEntries(config.contentRoot, config.entrypoint), { ...options, slugs: await gitSlugs(config.contentRoot, config.entrypoint), validate: bookValidator(config, workRoot, base) });
+  const assembly = await assemble(config, workRoot, await gitEntries(config.contentRoot, config.entrypoint), { ...options, slugs: await gitSlugs(config.contentRoot, config.entrypoint), versions: await gitVersions(config.contentRoot, config.entrypoint), validate: bookValidator(config, workRoot, base) });
   const graph = await buildGraph(resolve(assembly.contentRoot), assembly.entrypoint, base, output('static/content-assets'), config.title, assembly.sealed, assembly.mounts);
+  markVersions(graph, assembly.versions);
   await reportAssembly(assembly, await largeAssetWarnings(output('static/content-assets')));
   if (graph.theme) graph.theme.fontCss = await hostFont(graph.theme.font, output('static'), base);
   await mkdir(output('src/lib/generated'), { recursive: true });
   await writeFile(output('src/lib/generated/content.json'), JSON.stringify(graph));
-  await writeFile(output('src/lib/generated/catalog.json'), JSON.stringify({ branding: graph.branding || '', theme: graph.theme, page: graph.pages.find(page => page.slug === '')!, courses: graph.courses }));
+  await writeFile(output('src/lib/generated/catalog.json'), JSON.stringify({ branding: graph.branding || '', theme: graph.theme, page: graph.pages.find(page => page.slug === '')!, courses: graph.courses.filter(course => !course.archiveOf) }));
   await writeFile(output('static/.nojekyll'), '');
   console.log(`Generated ${graph.pages.length} pages in ${graph.courses.length} courses${assembly.sources.length ? ` (${assembly.sources.length} from Git)` : ''}.`);
   return { graph, assembly };

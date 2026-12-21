@@ -39,7 +39,9 @@ export function makePlan(inputs: PlanInputs, sources: PlanSource[]): Plan {
 /** Registry `books` (or older `courses`) in order, with Git entries in their normalized form and `as <slug>` when a slug is given. */
 export async function registryCourses(contentRoot: string, entrypoint: string): Promise<string[]> {
   return (await registryEntries(contentRoot, entrypoint)).map(entry => isSourceRef(entry.value)
-    ? parseSourceRef(entry.value).normalized + (entry.slug ? ` as ${entry.slug}` : '') : entry.value.trim());
+    ? parseSourceRef(entry.value).normalized + (entry.slug ? ` as ${entry.slug}` : '') + (entry.version ? ` version ${entry.version}` : '')
+      + (entry.archive ?? []).map(kept => ` keeps ${kept.label} ${kept.version} ${parseSourceRef(kept.value).normalized}`).join('')
+    : entry.value.trim());
 }
 
 export type PlanOptions = { instanceCommit: string; engineCommit: string; engineVersion: string; lockfile?: string };
