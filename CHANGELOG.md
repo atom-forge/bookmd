@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-21
+
 ### Changed
 
 - The reading column is wider (54rem), the headings of a page's text are lighter (the heading family at 680, not widened), and links in the text are no longer bold.
