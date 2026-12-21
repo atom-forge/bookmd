@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A wikilink to a heading (`[[page#Some heading]]`, `[[#Some heading]]`) now leads to the heading's anchor; before, the heading text went into the address as it was. `[[#Heading]]` links within the page instead of becoming an embed.
+
 ## [0.5.2] - 2026-12-21
 
 ### Changed

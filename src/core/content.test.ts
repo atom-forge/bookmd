@@ -65,6 +65,16 @@ test('a link ending in #!download offers the file as it is; a Markdown file does
   expect(html).toContain('/b/demo/help/');
 });
 
+test('a wikilink to a heading links to the heading\'s anchor', async () => {
+  const graph = await processContent(memory({ ...files,
+    '/demo/lesson.md': '# Lesson\n\n[[help#Két szó, és más|there]], [[#Saját rész]] and [[help#already-a-slug]].\n\n## Saját rész',
+  }), 'courses.md', { base: '/b' });
+  const html = graph.pages.find(page => page.slug === 'demo/lesson')!.html;
+  expect(html).toContain(`href="/b/demo/help/#${encodeURIComponent('két-szó-és-más')}"`);
+  expect(html).toContain('href="#saját-rész">Saját rész</a>');
+  expect(html).toContain('href="/b/demo/help/#already-a-slug"');
+});
+
 test('a missing file behind #!download fails the build, or becomes a diagnostic for tolerant callers', async () => {
   const broken = memory({ ...files, '/demo/lesson.md': '# Lesson\n\n[x](gone.md#!download)' });
   await expect(processContent(broken, 'courses.md')).rejects.toThrow('Missing');

@@ -10,6 +10,7 @@ import rehypeHighlight from 'rehype-highlight';
 import { common } from 'lowlight';
 import { svelte } from './svelte-language';
 import rehypeSlug from 'rehype-slug';
+import { slug as headingSlug } from 'github-slugger';
 import rehypeStringify from 'rehype-stringify';
 import { visit } from 'unist-util-visit';
 import { toString } from 'mdast-util-to-string';
@@ -179,6 +180,9 @@ async function renderSource(tree: MarkdownRoot, usedIds: Set<string>) {
 
   return { html, headings };
 }
+
+/** A URI part decoded, or as it is when it is not valid encoding (a heading may hold a literal `%`). */
+const safeDecode = (text: string) => { try { return decodeURIComponent(text); } catch { return text; } };
 
 export async function processContent(source: ContentSource, entrypoint: string, options: { base?: string; title?: string; rootName?: string; sealed?: string[]; mounts?: { directory: string; route: string }[]; diagnostics?: ContentDiagnostic[]; link?: (slug: string, query: string, fragment: string) => string } = {}): Promise<ContentGraph> {
   const root = '/';
@@ -353,7 +357,13 @@ export async function processContent(source: ContentSource, entrypoint: string, 
         if (!url) continue;
         if (match.index! > cursor) parts.push({ type: 'text', value: node.value.slice(cursor, match.index) });
         const link: Link = { type: 'link', url, children: match[2] ? [{ type: 'text', value: match[2].trim() }] : [] };
-        if (external.test(url)) {
+        // [[#Heading]] links to a heading of the same page
+        if (url.startsWith('#') && url.length > 1) {
+          const heading = safeDecode(url.slice(1)).trim();
+          link.url = `#${headingSlug(heading)}`;
+          if (!link.children.length) link.children = [{ type: 'text', value: heading }];
+        }
+        else if (external.test(url)) {
           if (!link.children.length) link.children = [{ type: 'text', value: url }];
           link.data = { hProperties: { 'data-embed': 'true' } };
         }
@@ -529,6 +539,8 @@ export async function processContent(source: ContentSource, entrypoint: string, 
       rewritten.add(node);
       if (external.test(node.url)) continue;
       const match = node.url.match(/^([^?#]*)(\?[^#]*)?(#.*)?$/)!;
+      // A wikilink names a heading by its text ([[page#Some heading]]); the page's anchors are the slugs rehype-slug makes.
+      if (node.type === 'link' && wikiLinks.has(node) && match[3] && !match[3].startsWith('#!')) match[3] = `#${headingSlug(safeDecode(match[3].slice(1)).trim())}`;
       if (!match[1]) continue;
       let fileTarget: string;
       let assetUrl: string | undefined;
