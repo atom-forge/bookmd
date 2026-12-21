@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-21
+
 ### Added
 
 - Help for applications: `<!-- help: key -->` on its own line after a heading marks its section; the build writes `/<book>/help.json` (by key: the section's title, its HTML, the page's name and the heading's address), so an application can show its own book's sections as in-app help. Under a page title with a key, the sections' keys are `<title key>-<key>`. The marker is not shown on the site.
