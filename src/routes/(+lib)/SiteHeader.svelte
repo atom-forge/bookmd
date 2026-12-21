@@ -15,8 +15,9 @@
   const href = usePageHref();
 </script>
 
-<header class="sticky top-0 z-30">
-  <div class="border-frame bg-canvas/85 mx-3 mt-3 flex h-16 items-center gap-2 rounded-full border shadow-lg shadow-black/5 backdrop-blur sm:mx-6 sm:gap-3">
+<header class="sticky top-0 z-30 px-3 sm:px-6">
+  <!-- as wide as the page's content (90rem with its 1.5rem margins), not the whole window -->
+  <div class="border-frame bg-canvas/85 mx-auto mt-3 flex max-w-[87rem] h-16 items-center gap-2 rounded-full border shadow-lg shadow-black/5 backdrop-blur sm:gap-3">
     {#if course && onmenu}
       <button type="button" class="hover:bg-canvas-contrast/6 ml-2.5 grid size-11 shrink-0 place-items-center rounded-full lg:hidden" aria-label="Contents" onclick={onmenu}><Icon icon={Menu} size="5"/></button>
     {/if}

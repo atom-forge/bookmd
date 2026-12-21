@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The header is as wide as the page's content, not the whole window.
+- The front page: the BookMD site's backdrop instead of the dark panel, a smaller title, the language filter right above the books (when there is more than one language), and only the covers in the grid, the language in a corner. A book turns over in 3D when hovered or focused, with its description, authors and tags on the back.
+
 ## [0.5.1] - 2026-12-21
 
 ### Changed
