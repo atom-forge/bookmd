@@ -34,6 +34,12 @@ html.dark {
   font-stretch: 106%;
   letter-spacing: -0.015em;
 }
+/* the headings of a page's text: the same family, lighter and not widened, so long titles stay easy to read */
+@utility page-heading {
+  font-family: var(--font-heading, 'Archivo Variable'), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+}
 @utility panel {
   color: white;
   background:

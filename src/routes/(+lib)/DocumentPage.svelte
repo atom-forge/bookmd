@@ -89,7 +89,7 @@
       </div>
     {/if}
     <main id="main" tabindex="-1" class="mx-5 mt-8 min-w-0 outline-none sm:mx-8 lg:ml-0 xl:mr-0 {data.course ? '' : 'lg:col-span-2 lg:ml-6 xl:col-span-2'}">
-      <div class="mx-auto max-w-[46rem]">
+      <div class="mx-auto max-w-[54rem]">
         {#if bookHome && data.course}
           <BookHome course={data.course} {chapters} first={data.next}/>
           <article class="mt-12 w-full min-w-0 [&_.prose]:max-w-none" lang={data.course.language} data-pagefind-body={archived ? undefined : ''} data-pagefind-meta="book:{data.course.name}">
