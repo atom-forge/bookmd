@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Phones: no field is smaller than 16px, so iOS does not zoom in when one is focused (the search).
+
 ## [0.5.6] - 2026-12-21
 
 ### Fixed

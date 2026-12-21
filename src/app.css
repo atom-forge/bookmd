@@ -54,3 +54,11 @@ html.dark {
     0 8px 24px -8px color-mix(in srgb, var(--color-accent) 70%, transparent),
     inset 0 1px 0 rgb(255 255 255 / 0.25);
 }
+
+/* phones: iOS zooms into a field whose text is smaller than 16px, so no field is smaller there (unlayered: it wins
+   over the utility classes) */
+@media (max-width: 767px) {
+	input, textarea, select, [contenteditable="true"] {
+		font-size: max(16px, 1em);
+	}
+}
