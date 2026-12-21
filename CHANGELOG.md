@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The header no longer slides up by its top gap before it sticks: the gap is inside the sticky box.
+- `hast-util-to-html` (used by the help entries) is a declared dependency.
+
 ## [0.5.4] - 2026-12-21
 
 ### Added
