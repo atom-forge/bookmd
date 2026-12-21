@@ -75,6 +75,23 @@ test('a wikilink to a heading links to the heading\'s anchor', async () => {
   expect(html).toContain('href="/b/demo/help/#already-a-slug"');
 });
 
+test('<!-- help: key --> after a heading makes its section a help entry', async () => {
+  const graph = await processContent(memory({ ...files,
+    '/demo/lesson.md': '# Lesson\n<!-- help: lesson -->\n\nIntro.\n\n## Sign in\n\n<!-- help: sign-in -->\n\nUse **GitHub**, see [[help]].\n\n### Detail\n\nMore.\n\n## Other\n\nNot help.',
+  }), 'courses.md', { base: '/b' });
+  const page = graph.pages.find(page => page.slug === 'demo/lesson')!;
+  expect(page.html).not.toContain('help:');
+  expect(page.html).not.toContain('data-help');
+  expect(page.help).toEqual([
+    { key: 'lesson', id: 'lesson', title: 'Lesson', html: '<p>Intro.</p>' },
+    { key: 'lesson-sign-in', id: 'sign-in', title: 'Sign in', html: expect.stringContaining('<strong>GitHub</strong>') }
+  ]);
+  const section = page.help![1].html;
+  expect(section).toContain('href="/b/demo/help/"');
+  expect(section).toContain('<h3 id="detail">Detail</h3>');
+  expect(section).not.toContain('Not help');
+});
+
 test('a missing file behind #!download fails the build, or becomes a diagnostic for tolerant callers', async () => {
   const broken = memory({ ...files, '/demo/lesson.md': '# Lesson\n\n[x](gone.md#!download)' });
   await expect(processContent(broken, 'courses.md')).rejects.toThrow('Missing');

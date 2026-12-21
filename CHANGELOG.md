@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Help for applications: `<!-- help: key -->` on its own line after a heading marks its section; the build writes `/<book>/help.json` (by key: the section's title, its HTML, the page's name and the heading's address), so an application can show its own book's sections as in-app help. Under a page title with a key, the sections' keys are `<title key>-<key>`. The marker is not shown on the site.
+
+### Changed
+
+- Header: the BookMD logo stands alone; the collection's name sits above the open book's title (on the catalogue page, after the logo's divider).
+- Diagrams: a top-down decision's labelled branches leave the diamond well apart, so their labels (yes / no) no longer cover each other.
+- Sequence diagrams: lifelines, frames (`par`, `loop`, `alt`…) and their section dividers look different: faint dotted lifelines, a solid tinted frame, dashed dividers in the frame's colour.
+
 ## [0.5.3] - 2026-12-21
 
 ### Fixed

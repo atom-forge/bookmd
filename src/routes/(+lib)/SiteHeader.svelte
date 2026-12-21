@@ -28,14 +28,20 @@
         <img src={logoLight} alt="BookMD" class="h-6 w-auto self-start dark:hidden"/>
         <img src={logoDark} alt="BookMD" class="hidden h-6 w-auto self-start dark:block"/>
       {/if}
-      {#if branding && !logo}<span class="text-muted-contrast mt-0.5 max-w-48 truncate text-[10px] leading-tight tracking-wide uppercase" title={branding}>{branding}</span>{/if}
     </a>
+    <!-- the collection's name (without its own logo) sits above the open book's title; the BookMD logo stands alone -->
     {#if course}
       <span class="bg-frame mx-2 hidden h-7 w-px shrink-0 sm:block" aria-hidden="true"></span>
-      <a class="hidden min-w-0 items-baseline gap-2 sm:flex" href={href(course.slug)} title={course.name}>
-        <span class="ink truncate font-semibold">{course.name}</span>
-        {#if course.subtitle}<span class="text-muted-contrast hidden truncate text-sm md:inline">{course.subtitle}</span>{/if}
+      <a class="hidden min-w-0 flex-col justify-center sm:flex" href={href(course.slug)} title={course.name}>
+        {#if branding && !logo}<span class="text-muted-contrast truncate text-[10px] leading-tight tracking-wide uppercase">{branding}</span>{/if}
+        <span class="flex min-w-0 items-baseline gap-2">
+          <span class="ink truncate font-semibold">{course.name}</span>
+          {#if course.subtitle}<span class="text-muted-contrast hidden truncate text-sm md:inline">{course.subtitle}</span>{/if}
+        </span>
       </a>
+    {:else if branding && !logo}
+      <span class="bg-frame mx-2 hidden h-7 w-px shrink-0 sm:block" aria-hidden="true"></span>
+      <a class="text-muted-contrast hidden min-w-0 truncate text-xs tracking-wide uppercase sm:block" href={href('')}>{branding}</a>
     {/if}
     <div class="mr-2.5 ml-auto flex shrink-0 items-center gap-1">
       <button type="button" class="border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 flex h-10 items-center gap-2 rounded-full border sm:w-52 sm:px-3.5 max-sm:w-10 max-sm:justify-center" onclick={onsearch} aria-label="Search">

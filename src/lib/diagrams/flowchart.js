@@ -596,7 +596,16 @@ function layoutOnce(g, opt) {
   // 8. Ports: spread several edges on one side of a node.
   const side = (n, list, key) => {
     list.sort((a, b) => a.sortY - b.sortY);
-    const span = Math.min(n.h * 0.55, (list.length - 1) * 12);
+    let span = Math.min(n.h * 0.55, (list.length - 1) * 12);
+    // Top-down, the labels of the arrows leaving a box sit side by side under it: spread the exits so the labels
+    // do not cover each other (a decision's "yes" and "no" leave from the two lower edges of the diamond).
+    if (V && key === 'sy' && list.length > 1 && list.some(e => e.lw && e.kind === 'adj')) {
+      const each = list.map(e => (e.lw && e.kind === 'adj' ? e.lh : 0));
+      const need = each.reduce((a, b) => a + b, 0) + 18 * (list.length - 1);
+      // the outermost exits sit half a label in from where the labels start; a diamond's branches leave well apart
+      const diamond = n.shape === 'diamond' || n.shape === 'choice';
+      span = Math.max(span, diamond ? n.h * 0.5 : 0, Math.min(n.h * 0.8, need - (each[0] + each.at(-1)) / 2));
+    }
     list.forEach((e, i) => (e[key] = n.cy + (list.length > 1 ? -span / 2 + (span * i) / (list.length - 1) : 0)));
   };
   for (const n of all) {

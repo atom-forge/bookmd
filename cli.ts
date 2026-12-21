@@ -167,6 +167,9 @@ if (command === 'check') {
     const { writeOgImages } = await import('./scripts/og');
     const graph = JSON.parse(await readFile(resolve(work, 'src/lib/generated/content.json'), 'utf8'));
     console.log(`Share images: ${await writeOgImages(graph, output, resolve(work, 'static'), base)}`);
+    const { writeHelp } = await import('./scripts/help');
+    const helpBooks = await writeHelp(graph, output, base);
+    if (helpBooks) console.log(`Help entries: ${helpBooks} books`);
   }
 }
 

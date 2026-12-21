@@ -12,6 +12,7 @@ import { svelte } from './svelte-language';
 import rehypeSlug from 'rehype-slug';
 import { slug as headingSlug } from 'github-slugger';
 import rehypeStringify from 'rehype-stringify';
+import { toHtml } from 'hast-util-to-html';
 import { visit } from 'unist-util-visit';
 import { toString } from 'mdast-util-to-string';
 import type { Root as MarkdownRoot, Link, Image, Heading, Paragraph, Parent, Code } from 'mdast';
@@ -37,12 +38,19 @@ export interface ContentSource {
 export type ContentDiagnostic = { file: string; target: string; message: string };
 
 export type NavItem = { slug: string; title: string; parent: string | null; chapter?: string | number };
+/**
+ * A help entry: a heading followed by `<!-- help: key -->`, and its section. On a page whose title has a key, its
+ * sections' keys are `<title key>-<section key>`; the title's own entry is the text up to the first heading.
+ */
+export type HelpSection = { key: string; id: string; title: string; depth: number; html: string; body?: HtmlRoot['children'] };
 export type ContentPage = NavItem & {
   type?: string; course: string | null; html: string; text: string; inTree: boolean;
   previous: string | null; next: string | null;
   authors: string[]; tags: string[];
   requires: string[]; teaches: string[];
   headings: { id: string; title: string; depth: number }[];
+  /** The page's help entries (`<!-- help: key -->` after a heading), with their final keys. */
+  help?: { key: string; id: string; title: string; html: string }[];
 };
 export type Course = {
   slug: string; name: string; subtitle: string; authors: string[]; released: string | null; copyright: string; license: string;
@@ -126,9 +134,27 @@ export function interactiveEmbed(url: string): { src: string; title: string; cla
   return null;
 }
 
+/** The help entries of a page with their final keys: under a title with a key, `<title>-<section>`. */
+function pageHelp(sections: HelpSection[]): { help?: ContentPage['help'] } {
+  if (!sections.length) return {};
+  const title = sections.find(section => section.depth === 1)?.key;
+  return { help: sections.map(({ key, id, title: text, depth, html }) => ({ key: title && depth > 1 ? `${title}-${key}` : key, id, title: text, html })) };
+}
+
+/** `<!-- help: key -->` on its own, right after a heading: the heading's section is a help entry (see `ContentPage.help`). */
+const helpMarker = /^<!--\s*help:\s*([a-z0-9][a-z0-9_-]*)\s*-->$/i;
+
 async function renderSource(tree: MarkdownRoot, usedIds: Set<string>) {
   const headings: ContentPage['headings'] = [];
+  const help: HelpSection[] = [];
   const remap = new Map<string, string>();
+  // help markers: the key goes onto the heading before it (the marker itself is not shown, as no raw HTML is)
+  for (let i = 1; i < tree.children.length; i++) {
+    const node = tree.children[i], before = tree.children[i - 1];
+    const key = node.type === 'html' ? helpMarker.exec(node.value.trim())?.[1] : undefined;
+    if (!key || before.type !== 'heading') continue;
+    before.data = { ...before.data, hProperties: { ...(before.data as { hProperties?: object } | undefined)?.hProperties, dataHelp: key.toLowerCase() } };
+  }
       const processor = unified().use(remarkCallouts).use(remarkRehype).use(rehypeCalloutIcons).use(rehypeFileTree).use(rehypeSlug).use(() => (htmlTree: HtmlRoot) => {
     visit(htmlTree, 'element', node => {
       if (!node.properties.id) return;
@@ -153,6 +179,17 @@ async function renderSource(tree: MarkdownRoot, usedIds: Set<string>) {
           if (/^h[1-6]$/.test(node.tagName)) {
             const content = (element: Element): string => element.children.map(child => child.type === 'text' ? child.value : child.type === 'element' ? content(child) : '').join('');
             headings.push({ id: String(node.properties.id), title: content(node), depth: Number(node.tagName[1]) });
+            const key = node.properties.dataHelp;
+            if (typeof key === 'string' && parentNode && index !== undefined) {
+              delete node.properties.dataHelp;
+              // the section: what follows the heading up to the next heading of its level or above (a title: up to any heading)
+              const depth = Number(node.tagName[1]), body: HtmlRoot['children'] = [];
+              for (const next of parentNode.children.slice(index + 1)) {
+                if (next.type === 'element' && /^h[1-6]$/.test(next.tagName) && (depth === 1 || Number(next.tagName[1]) <= depth)) break;
+                body.push(next);
+              }
+              help.push({ key, id: String(node.properties.id), title: content(node), depth, html: '', body });
+            }
           }
           if (node.tagName === 'pre') {
             const code = node.children[0];
@@ -177,8 +214,10 @@ async function renderSource(tree: MarkdownRoot, usedIds: Set<string>) {
         });
       }).use(rehypeStringify);
       const html = String(processor.stringify(await processor.run(tree)));
+  // the sections' HTML once the whole page is final (an iframe or a diagram is replaced in place above)
+  for (const section of help) { section.html = toHtml({ type: 'root', children: section.body! }).trim(); delete section.body; }
 
-  return { html, headings };
+  return { html, headings, help };
 }
 
 /** A URI part decoded, or as it is when it is not valid encoding (a heading may hold a literal `%`). */
@@ -631,6 +670,7 @@ export async function processContent(source: ContentSource, entrypoint: string, 
       let title = titles.get(slug) || '';
       const texts: string[] = [];
       const headings: ContentPage['headings'] = [];
+      const helps: HelpSection[] = [];
       const usedIds = new Set<string>();
       let html = '';
       let authors: string[] = [];
@@ -664,14 +704,14 @@ export async function processContent(source: ContentSource, entrypoint: string, 
         texts.push(toString(tree));
         await rewriteLinks(tree, file);
         const rendered = await renderSource(tree, usedIds);
-        html += rendered.html + '\n'; headings.push(...rendered.headings);
+        html += rendered.html + '\n'; headings.push(...rendered.headings); helps.push(...rendered.help);
         for (const source of sources) await append(await markdownTarget(file, source), [...ancestors, file]);
       }
       await append(files.get(slug)!, []);
       title ||= slug.split('/').at(-1) || titleFallback;
       const parent = parents.get(slug) ?? null;
       const inTree = parents.has(slug);
-      graph.pages.push({ course: owner(files.get(slug)!), slug, title, parent, ...(type !== undefined ? { type } : {}), inTree, authors, tags, requires, teaches, html, text: texts.join('\n'), headings, previous: siblings.get(slug)?.previous ?? null, next: siblings.get(slug)?.next ?? null });
+      graph.pages.push({ course: owner(files.get(slug)!), slug, title, parent, ...(type !== undefined ? { type } : {}), inTree, authors, tags, requires, teaches, html, text: texts.join('\n'), headings, ...pageHelp(helps), previous: siblings.get(slug)?.previous ?? null, next: siblings.get(slug)?.next ?? null });
       if (inTree) graph.navigation.push({ slug, title, parent });
     }
 
