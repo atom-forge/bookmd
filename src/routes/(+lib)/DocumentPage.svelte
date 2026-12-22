@@ -25,6 +25,11 @@
   let navigation = $state<CourseNavigation>();
   let search = $state<SearchDialog>();
   let mounted = $state(false);
+  // the front page: the bar and the introduction are one box; scrolling, the introduction slides in behind the bar, and
+  // once it is gone the bar floats alone as on the other pages
+  let scrolled = $state(0);
+  let introHeight = $state(0);
+  const attached = $derived(data.page.slug === '' && (!introHeight || scrolled < introHeight - 24));
   let contextSlug = $state('');
   onMount(() => { mounted = true; });
   // A page outside the tree keeps the tree open where the reader came from.
@@ -45,6 +50,8 @@
   const bookHome = $derived(data.course !== null && data.page.slug === data.course.slug);
   // an older version kept in the version archive: readable, but left out of the search
   const archived = $derived(Boolean(data.course?.archiveOf));
+  // an open book is searched alone (an older version: through its current one), the front page searches every book
+  const searchedBook = $derived(data.course ? { slug: data.course.archiveOf || data.course.slug, name: data.course.name } : null);
   // Share data (Open Graph): the image of the collection or of the book, drawn by the build; absolute addresses need
   // the site's public address, so without one there is no image and no canonical address.
   const site = __BOOKMD_SITE_URL__;
@@ -74,12 +81,13 @@
 
 <a class="bg-canvas fixed -top-20 left-5 z-[100] rounded-xl p-3 focus:top-2.5" href="#main">Skip to content</a>
 <ThemeStyle theme={data.theme}/>
-<SiteHeader branding={data.branding} logo={data.theme.logo} course={data.course} onmenu={() => navigation?.show()} onsearch={() => search?.open()}/>
-<SearchDialog bind:this={search}/>
+<svelte:window bind:scrollY={scrolled}/>
+<SiteHeader {attached} branding={data.branding} logo={data.theme.logo} course={data.course} onmenu={() => navigation?.show()} onsearch={() => search?.open()}/>
+<SearchDialog bind:this={search} book={searchedBook} courses={data.courses}/>
 
 {#if front}
   <main id="main" tabindex="-1" class="mx-auto w-full max-w-[90rem] outline-none">
-    <CourseCatalog title={data.page.title} html={data.articleHtml} dark={theme.dark} courses={data.courses}/>
+    <CourseCatalog {scrolled} {attached} bind:height={introHeight} title={data.page.title} html={data.articleHtml} dark={theme.dark} courses={data.courses}/>
   </main>
 {:else}
   <div class="mx-auto grid w-full max-w-[90rem] gap-x-10 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_14rem]">
@@ -92,7 +100,7 @@
       <div class="mx-auto max-w-[54rem]">
         {#if bookHome && data.course}
           <BookHome course={data.course} {chapters} first={data.next}/>
-          <article class="mt-12 w-full min-w-0 [&_.prose]:max-w-none" lang={data.course.language} data-pagefind-body={archived ? undefined : ''} data-pagefind-meta="book:{data.course.name}">
+          <article class="mt-12 w-full min-w-0 [&_.prose]:max-w-none" lang={data.course.language} data-pagefind-body={archived ? undefined : ''} data-pagefind-meta="book:{data.course.name}" data-pagefind-filter="book:{data.course.slug}">
             <h1 class="sr-only" data-pagefind-meta="title">{data.page.title}</h1>
             <Article html={data.articleHtml} dark={theme.dark} hideTitle/>
           </article>
@@ -100,7 +108,7 @@
           {#if data.course?.archiveOf}<VersionPicker course={data.course} select={false}/>{/if}
           <DocumentBreadcrumb page={data.page} path={displayedPath}/>
           <DocumentMetadata page={data.page} course={data.course}/>
-          <article class="w-full min-w-0 [&_.prose]:max-w-none" lang={data.course?.language} data-pagefind-body={archived ? undefined : ''} data-pagefind-meta={data.course ? `book:${data.course.name}` : undefined}>
+          <article class="w-full min-w-0 [&_.prose]:max-w-none" lang={data.course?.language} data-pagefind-body={archived ? undefined : ''} data-pagefind-meta={data.course ? `book:${data.course.name}` : undefined} data-pagefind-filter={data.course ? `book:${data.course.slug}` : undefined}>
             <Article html={data.articleHtml} dark={theme.dark}/>
           </article>
           <PageConcepts requires={data.page.requires} teaches={data.page.teaches} class="mt-10 xl:hidden"/>

@@ -1,79 +1,63 @@
 import { normalizeTag, type Course } from '../../../core/content';
 
-export const groups = ['language', 'author', 'tag', 'topic'] as const;
-export type Group = (typeof groups)[number];
-/** The selected options of every group, as normalized keys. */
-export type Selection = Record<Group, string[]>;
-export type Option = { key: string; label: string; count: number; selected: boolean };
+export type Language = { key: string; label: string; count: number; selected: boolean };
+const languageOf = (course: Course) => normalizeTag(course.language);
 
-export const titles: Record<Group, string> = { language: 'Language', author: 'Author', tag: 'Tags', topic: 'Topics' };
-/** `any`: a book matches when it has at least one selected option. `all`: it must have every selected option. */
-export const modes: Record<Group, 'any' | 'all'> = { language: 'any', author: 'any', tag: 'all', topic: 'all' };
+/** The books in one of the chosen languages (normalized keys); no choice shows every book. */
+export const filterCourses = (courses: Course[], chosen: string[]): Course[] =>
+  chosen.length ? courses.filter(course => chosen.includes(languageOf(course))) : courses;
 
-export const emptySelection = (): Selection => ({ language: [], author: [], tag: [], topic: [] });
-export const isEmpty = (selection: Selection) => groups.every(group => !selection[group].length);
-export const selectionSize = (selection: Selection) => groups.reduce((sum, group) => sum + selection[group].length, 0);
-
-function labels(course: Course, group: Group): string[] {
-  switch (group) {
-    case 'language': return course.language ? [course.language] : [];
-    case 'author': return course.authors;
-    case 'tag': return course.tags;
-    case 'topic': return course.contentTags;
-  }
-}
-const keys = (course: Course, group: Group) => new Set(labels(course, group).map(normalizeTag));
-
-/** Whether the book satisfies the selection; the groups are combined with AND, `skip` leaves one group out. */
-function matches(course: Course, selection: Selection, skip?: Group): boolean {
-  return groups.every(group => {
-    const wanted = selection[group];
-    if (group === skip || !wanted.length) return true;
-    const own = keys(course, group);
-    return modes[group] === 'any' ? wanted.some(key => own.has(key)) : wanted.every(key => own.has(key));
-  });
+/** The languages of the books, with the number of books in each. */
+export function languages(courses: Course[], chosen: string[]): Language[] {
+  const known = new Map<string, string>();
+  for (const course of courses) if (course.language && !known.has(languageOf(course))) known.set(languageOf(course), course.language);
+  return [...known].map(([key, label]) => ({ key, label, selected: chosen.includes(key), count: filterCourses(courses, [key]).length }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'hu'));
 }
 
-export function filterCourses(courses: Course[], selection: Selection): Course[] {
-  return isEmpty(selection) ? courses : courses.filter(course => matches(course, selection));
-}
-
-/**
- * Every option of a group with the number of books it would show: the count of the books that match the
- * selection of the other groups (and, in an `all` group, of the group itself) and have the option.
- */
-export function options(courses: Course[], selection: Selection): Record<Group, Option[]> {
-  const result = {} as Record<Group, Option[]>;
-  for (const group of groups) {
-    const known = new Map<string, string>();
-    for (const course of courses) for (const label of labels(course, group)) if (!known.has(normalizeTag(label))) known.set(normalizeTag(label), label);
-    const pool = courses.filter(course => matches(course, selection, modes[group] === 'any' ? group : undefined));
-    result[group] = [...known].map(([key, label]) => ({
-      key, label, selected: selection[group].includes(key),
-      count: pool.filter(course => keys(course, group).has(key)).length
-    })).sort((a, b) => a.label.localeCompare(b.label, 'hu'));
-  }
-  return result;
-}
-
-export function toggle(selection: Selection, group: Group, key: string): Selection {
-  const current = selection[group];
-  return { ...selection, [group]: current.includes(key) ? current.filter(item => item !== key) : [...current, key] };
-}
-
-const parameters: Record<Group, string> = { language: 'lang', author: 'author', tag: 'tag', topic: 'topic' };
-export function selectionToQuery(selection: Selection, search: URLSearchParams = new URLSearchParams()): URLSearchParams {
-  for (const group of groups) search.delete(parameters[group]);
-  for (const group of groups) for (const key of selection[group]) search.append(parameters[group], key);
+export function languagesToQuery(chosen: string[], search: URLSearchParams = new URLSearchParams()): URLSearchParams {
+  search.delete('lang');
+  for (const key of chosen) search.append('lang', key);
   return search;
 }
-/** The selection of a query string; options that no book has are dropped. */
-export function selectionFromQuery(search: URLSearchParams, courses: Course[]): Selection {
-  const available = options(courses, emptySelection());
-  const selection = emptySelection();
-  for (const group of groups) {
-    const known = new Set(available[group].map(option => option.key));
-    selection[group] = [...new Set(search.getAll(parameters[group]))].filter(key => known.has(key));
+/** The chosen languages of a query string; a language that no book has is dropped. */
+export function languagesFromQuery(search: URLSearchParams, courses: Course[]): string[] {
+  return [...new Set(search.getAll('lang'))].filter(key => filterCourses(courses, [key]).length);
+}
+
+/** A book the search found, with its authors and tags that matched. */
+export type Hit = { course: Course; authors: string[]; tags: string[] };
+export type Found = { title: Hit[]; author: Hit[]; tags: Hit[] };
+
+export const searchWords = (text: string) => normalizeTag(text).split(' ').filter(Boolean);
+
+/** By title first, then by author, then by tags. Every word must match; the last field that was needed decides the group. */
+export function searchCourses(courses: Course[], words: string[]): Found {
+  const found: Found = { title: [], author: [], tags: [] };
+  if (!words.length) return found;
+  const hits = (labels: string[]) => labels.filter(label => words.some(word => normalizeTag(label).includes(word)));
+  for (const course of courses) {
+    const authors = hits(course.authors), tags = hits([...course.tags, ...course.contentTags]);
+    const has = (labels: string[]) => words.every(word => labels.some(label => normalizeTag(label).includes(word)));
+    if (has([course.name])) found.title.push({ course, authors: [], tags: [] });
+    else if (has([course.name, ...authors])) found.author.push({ course, authors, tags: [] });
+    else if (has([course.name, ...authors, ...tags])) found.tags.push({ course, authors, tags });
   }
-  return selection;
+  return found;
+}
+
+/** The text cut at the found words, so that they can be marked; case and accents do not count. */
+export function highlight(text: string, words: string[]): { text: string; hit: boolean }[] {
+  const letters = [...text];
+  let plain = '';
+  const origin: number[] = [];
+  letters.forEach((letter, index) => { for (const unit of letter.toLocaleLowerCase('hu').normalize('NFD').replace(/\p{M}/gu, '').split('')) { plain += unit; origin.push(index); } });
+  const hits = new Set<number>();
+  for (const word of words.filter(Boolean)) for (let at = plain.indexOf(word); at >= 0; at = plain.indexOf(word, at + 1)) for (let i = at; i < at + word.length; i++) hits.add(origin[i]);
+  const parts: { text: string; hit: boolean }[] = [];
+  letters.forEach((letter, index) => {
+    const hit = hits.has(index), last = parts.at(-1);
+    if (last && last.hit === hit) last.text += letter; else parts.push({ text: letter, hit });
+  });
+  return parts;
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Icon, getThemeManager } from '@atom-forge/ui';
+  import { onMount, tick } from 'svelte';
+  import { Icon, Switch, getThemeManager } from '@atom-forge/ui';
   import { Menu, Moon, Search, Sun } from 'lucide-svelte';
   import logoLight from '$lib/logo/bookmd-lightbg.svg';
   import logoDark from '$lib/logo/bookmd-darkbg.svg';
@@ -7,17 +8,19 @@
   import type { PortalPageData } from '$lib/portal-page';
 
   // The bar of every page, floating over it: the collection (logo and its name), the open book, search, theme; on a
-  // narrow screen the button of the book's contents.
-  let { branding = '', logo = null, course = null, onmenu, onsearch }: {
-    branding?: string; logo?: string | null; course?: PortalPageData['course']; onmenu?: () => void; onsearch: () => void;
+  // narrow screen the button of the book's contents. `attached`: it is the top of the box right below it.
+  let { branding = '', logo = null, course = null, attached = false, onmenu, onsearch }: {
+    branding?: string; logo?: string | null; course?: PortalPageData['course']; attached?: boolean; onmenu?: () => void; onsearch: () => void;
   } = $props();
   const theme = getThemeManager();
+  let ready = $state(false);
+  onMount(async () => { await tick(); ready = true; });
   const href = usePageHref();
 </script>
 
 <header class="pointer-events-none sticky top-0 z-30 px-3 pt-3 sm:px-6">
   <!-- as wide as the page's content (90rem with its 1.5rem margins), not the whole window -->
-  <div class="border-frame bg-canvas/85 pointer-events-auto mx-auto flex max-w-[87rem] h-16 items-center gap-2 rounded-full border shadow-lg shadow-black/5 backdrop-blur sm:gap-3">
+  <div class="border-frame pointer-events-auto mx-auto flex max-w-[87rem] h-16 items-center gap-2 border sm:gap-3 {attached ? 'bg-canvas rounded-t-3xl border-b-0' : 'bg-canvas/85 rounded-full shadow-lg shadow-black/5 backdrop-blur'}">
     {#if course && onmenu}
       <button type="button" class="hover:bg-canvas-contrast/6 ml-2.5 grid size-11 shrink-0 place-items-center rounded-full lg:hidden" aria-label="Contents" onclick={onmenu}><Icon icon={Menu} size="5"/></button>
     {/if}
@@ -44,14 +47,16 @@
       <a class="text-muted-contrast hidden min-w-0 truncate text-xs tracking-wide uppercase sm:block" href={href('')}>{branding}</a>
     {/if}
     <div class="mr-2.5 ml-auto flex shrink-0 items-center gap-1">
-      <button type="button" class="border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 flex h-10 items-center gap-2 rounded-full border sm:w-52 sm:px-3.5 max-sm:w-10 max-sm:justify-center" onclick={onsearch} aria-label="Search">
+      <button type="button" class="border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 flex h-10 items-center gap-2 rounded-full border sm:w-52 sm:px-3.5 max-sm:w-10 max-sm:justify-center" onclick={onsearch} aria-label={course ? 'Search this book' : 'Search'}>
         <Icon icon={Search} size="4"/>
-        <span class="hidden text-sm sm:inline">Search</span>
+        <span class="hidden text-sm sm:inline">{course ? 'Search this book' : 'Search'}</span>
         <kbd class="border-frame ml-auto hidden rounded border px-1.5 font-sans text-[11px] sm:inline">/</kbd>
       </button>
-      <button type="button" class="hover:bg-canvas-contrast/6 grid size-10 place-items-center rounded-full" aria-label={theme.dark ? 'Light theme' : 'Dark theme'} onclick={() => (theme.dark = !theme.dark)}>
-        <Icon icon={theme.dark ? Sun : Moon} size="4.5"/>
-      </button>
+      <!-- drawn when the saved theme is known, so it never shows the wrong side; its label is only for screen readers;
+           its thumb is white in both themes, so the icon's colour is fixed -->
+      <span class="mx-2 flex h-10 w-11 items-center">
+        {#if ready}<Switch bind:value={theme.dark} label="Dark theme" icons={{ on: Moon, off: Sun }} class="h-10 [&>span]:sr-only [&_svg]:size-3.5 [&_svg]:text-stone-600"/>{/if}
+      </span>
     </div>
   </div>
 </header>

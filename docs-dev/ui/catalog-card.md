@@ -14,31 +14,13 @@ Azonos magasságú kártyarácsban, ahol opcionális kép, cím, leírás és eg
 - A rács 1 oszlopos, 761 px-től 2, 1201 px-től 4; `gap-4`. A katalógus nem kapja meg az olvasócikk 880 px-es korlátját.
 - Opcionális: kép, metaadat, leírás, címkék és műveletsor. A hosszú kártyatartalom nem kap saját scrollbar-t: az oldal görgethető. A teljes kártyát ne tegyük linkké, ha belül más interaktív elem is van.
 
-## Katalóguskereső a rács előtt
+## Fejléckártya és kereső
 
-A közös `CourseCatalog` (a hibakatalógusban is) saját `$state` keresőkifejezést és `$derived` találatokat kezel. A dokumentált `Input` szöveges bindingot és lucide `Search` ikont használ; nincs külön kereső-/szűrőmotor a csomagban. A szűrés az alkalmazás feladata: `name`, `author`, `intro`, `tags`, `contentTags`, nem a teljes tananyag vagy a dokumentumok `author` mezője. Azonnali, kis-/nagybetű- és ékezetfüggetlen keresés; minden szó szükséges, külön mezőkben is előfordulhatnak.
+A nyitóoldalon a felső sáv (`SiteHeader`, `attached`) és a gyűjtemény címe a bevezetővel (`CourseCatalog.svelte`) egyetlen doboznak látszik: a sáv a doboz lekerekített teteje, a bevezető az alja. A sáv ragad; görgetéskor a bevezető mögé csúszó részét `clip-path` vágja le, és amikor elfogyott, a sáv önálló, kerek sávvá válik, mint a többi oldalon.
 
-A keresősor `mb-4 flex flex-col gap-2`, a vezérlősor `flex flex-wrap items-center gap-2`, padding nélkül. Az Input `min-w-0 flex-1`; mellette feliratos, üres értéknél letiltott `Button` töröl és visszaadja a fókuszt az Inputnak. A látható label egyedi inputazonosítóra mutat. A találatszám és az eltérő üres/nincs-találat üzenet közös `role="status" aria-atomic="true"` régióban jelenik meg, amelyet az input `aria-describedby` attribútuma is hivatkozik. A rács szélessége és oszlopszámai változatlanok.
+A nyelvválasztó apró gombokból áll a könyvek száma mellett, ha egynél több nyelv van. A választás a címben él (`?lang=`). Más szűrő nincs.
 
-Minimális vezérlőkompozíció (a szűrés a fogyasztó felelőssége):
-
-```svelte
-<script lang="ts">
-  import { Button, Input } from '@atom-forge/ui';
-  import { Search } from 'lucide-svelte';
-  let query = $state('');
-  let input: Input | undefined = $state();
-  const id = $props.id();
-</script>
-
-<div class="mb-4 flex flex-col gap-2">
-  <label for={id} class="text-sm font-medium">Keresés</label>
-  <div class="flex flex-wrap items-center gap-2">
-    <Input {id} bind:this={input} bind:value={query} icon={Search} class="min-w-0 flex-1"/>
-    <Button label="Törlés" ghost disabled={!query.length} onclick={() => { query = ''; input?.focus(); }}/>
-  </div>
-</div>
-```
+A kereső a felső sávban van, és ablakot nyit (`SearchDialog.svelte`). A nyitóoldalon négy csoportot ad: könyvek a cím, a szerző, majd a címkék szerint, végül az oldalak. Az egyező szöveg `mark` jelölést kap. Nyitott könyvben csak annak a könyvnek az oldalaiban keres (Pagefind `book` szűrő, a könyv slugjával).
 
 ## Minimális, üzleti logika nélküli példa
 

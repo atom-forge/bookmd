@@ -2,89 +2,70 @@
   import { onMount } from 'svelte';
   import { replaceState } from '$app/navigation';
   import { usePageHref } from '../page-href';
-  import { Icon } from '@atom-forge/ui';
-  import { SlidersHorizontal } from 'lucide-svelte';
-  import { emptySelection, filterCourses, isEmpty, options, selectionFromQuery, selectionSize, selectionToQuery, toggle, type Group, type Selection } from './course-filter';
-  import CourseFilters from './CourseFilters.svelte';
+  import { filterCourses, languages, languagesFromQuery, languagesToQuery } from './course-filter';
   import BookCover from '../BookCover.svelte';
   import Article from './Article.svelte';
   import type { Course } from '../../../core/content';
 
-  // The front page of the collection: its title and introduction on a panel, then the books as covers, with filters.
-  let { title, html, dark, courses }: { title: string; html: string; dark: boolean; courses: Course[] } = $props();
+  // The front page of the collection: its title and introduction in one box with the bar above (`scrolled` cuts off what
+  // is behind the bar, `attached` is false when all of it is); then the books as covers, with a small choice of language. The search is in the bar above.
+  let { title, html, dark, courses, scrolled = 0, attached = true, height = $bindable(0) }: {
+    title: string; html: string; dark: boolean; courses: Course[]; scrolled?: number; attached?: boolean; height?: number;
+  } = $props();
   const href = usePageHref();
-  const panelId = $props.id();
-  let selection = $state<Selection>(emptySelection());
+  let chosen = $state<string[]>([]);
   let ready = $state(false);
-  let open = $state(false);
-  const results = $derived(filterCourses(courses, selection));
-  const available = $derived(options(courses, selection));
-  const size = $derived(selectionSize(selection));
-  // the languages stand on their own when there is a choice; the panel keeps the other groups
-  const languages = $derived(available.language);
-  const rest = $derived(languages.length > 1 ? { ...available, language: [] } : available);
-  const others = $derived(languages.length > 1 ? size - selection.language.length : size);
-  const more = $derived(courses.length > 0 && Object.values(rest).some((list) => list.length > 0));
+  const results = $derived(filterCourses(courses, chosen));
+  const available = $derived(languages(courses, chosen));
 
-  // The selection lives in the address (?lang=hu&tag=web), so a filtered list can be shared.
+  // The choice lives in the address (?lang=hu), so a filtered list can be shared.
   onMount(() => {
-    selection = selectionFromQuery(new URLSearchParams(location.search), courses);
-    open = !isEmpty(selection);
+    chosen = languagesFromQuery(new URLSearchParams(location.search), courses);
     ready = true;
   });
   $effect(() => {
-    const query = selectionToQuery(selection, new URLSearchParams(ready ? location.search : '')).toString();
-    if (!ready || query === location.search.slice(1)) return;
+    const query = languagesToQuery(chosen, new URLSearchParams(ready ? location.search : '')).toString();
+    if (!ready || query === new URLSearchParams(location.search).toString()) return;
     try { replaceState(`${location.pathname}${query ? `?${query}` : ''}${location.hash}`, {}); } catch { /* the filter still works without the address */ }
   });
   // the colour of a book's back: its own colour, else the one its cover draws from the title (as BookCover does)
   const baseOf = (course: Course) => course.color ?? `hsl(${[...course.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 17)} 55% 38%)`;
-  const change = (group: Group, key: string) => { selection = toggle(selection, group, key); };
-  const clear = () => { selection = emptySelection(); };
+  const toggle = (key: string) => { chosen = chosen.includes(key) ? chosen.filter(item => item !== key) : [...chosen, key]; };
 </script>
 
 <!-- the backdrop of the BookMD site: a fine dot grid under an accent glow, fading out downwards -->
 <div class="backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[56rem]" aria-hidden="true"></div>
 
-<section class="mx-3 mt-10 sm:mx-6">
-  <div class="max-w-3xl">
+<section bind:offsetHeight={height} class="border-frame bg-canvas mx-3 -mt-px flex flex-col rounded-b-3xl border border-t-0 shadow-lg shadow-black/5 sm:mx-6 {attached ? '' : 'invisible'}" style:clip-path="inset({Math.max(0, scrolled)}px -3rem -3rem)">
+  <div class="mx-6 mt-5 mb-7 max-w-3xl">
     <h1 class="headline ink text-3xl leading-[1.1] text-balance sm:text-4xl">{title}</h1>
-    <div class="mt-4">
+    <!-- the introduction is short text on a card: closer together than a page of a book -->
+    <div class="mt-3 [&_hr]:my-5 [&_p]:my-3 [&_.prose>div>:last-child]:mb-0">
       <Article {html} {dark} hideTitle/>
     </div>
   </div>
 </section>
 
-<section class="mx-3 mt-10 sm:mx-6" aria-label="Books">
-  <div class="flex flex-wrap items-center gap-3">
-    <!-- the languages right away, when there is more than one; the other filters behind the button -->
-    {#if languages.length > 1}
+<!-- in line with the content of the box above, not with its edge -->
+<section class="mx-9 mt-7 sm:mx-12" aria-label="Books">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <p role="status" aria-atomic="true" class="text-muted-contrast text-sm">
+      {#if !courses.length}
+        No books available yet.
+      {:else}
+        {chosen.length ? `${results.length} of ` : ''}{courses.length} {courses.length === 1 ? 'book' : 'books'}
+      {/if}
+    </p>
+    {#if available.length > 1}
       <div class="flex flex-wrap gap-1" role="group" aria-label="Language">
-        {#each languages as option (option.key)}
-          <button type="button" class="h-9 rounded-full border px-3.5 text-xs font-semibold tracking-wide uppercase {option.selected ? 'border-accent bg-accent text-white' : 'border-frame hover:border-canvas-contrast/30 bg-canvas/60'}" aria-pressed={option.selected} disabled={!option.selected && option.count === 0} onclick={() => change('language', option.key)}>
-            {option.label}<span class="ml-1.5 opacity-60">{option.count}</span>
-          </button>
+        {#each available as option (option.key)}
+          <button type="button" class="h-5 rounded-full border px-2 text-[10px] font-semibold tracking-wide uppercase {option.selected ? 'border-accent bg-accent text-white' : 'border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 bg-canvas/60'}" aria-pressed={option.selected} title="{option.count} {option.count === 1 ? 'book' : 'books'}" onclick={() => toggle(option.key)}>{option.label}</button>
         {/each}
       </div>
     {/if}
-    <p role="status" aria-atomic="true" class="text-muted-contrast mr-auto text-sm">
-      {results.length} of {courses.length} books
-      {#if courses.length && !results.length} — No book matches these filters. <button type="button" class="text-accent hover:underline" onclick={clear}>Clear the filters</button>{/if}
-      {#if !courses.length} — No books available yet.{/if}
-    </p>
-    {#if more}
-      <button type="button" class="border-frame hover:border-canvas-contrast/30 bg-canvas/60 flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium {open ? 'bg-canvas-contrast/5' : ''}" aria-expanded={open} aria-controls={panelId} onclick={() => (open = !open)}>
-        <Icon icon={SlidersHorizontal} size="4"/>{others ? `Filters (${others})` : 'Filters'}
-      </button>
-    {/if}
   </div>
-  {#if more}
-    <div id={panelId} class="border-frame bg-surface mt-4 rounded-3xl border {open ? 'block' : 'hidden'}">
-      <div class="mx-6 my-6"><CourseFilters available={rest} size={others} ontoggle={change} onclear={clear}/></div>
-    </div>
-  {/if}
   <!-- only the covers; the language in a corner, the rest of what a book is about when hovered or focused -->
-  <div class="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+  <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 sm:gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
     {#each results as course (course.slug)}
       <a class="flip group relative block outline-none" href={href(course.slug)} aria-label={course.name}>
         <!-- a book that turns over: the cover in front, what it is about on its back -->

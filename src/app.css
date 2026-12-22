@@ -27,11 +27,11 @@ html.dark {
   text-transform: uppercase;
   letter-spacing: -0.01em;
 }
-/* a heading in the same family, in normal case */
+/* a heading in the same family, in normal case, a little condensed: the titles of the collection and of the books */
 @utility headline {
   font-family: var(--font-heading, 'Archivo Variable'), ui-sans-serif, system-ui, sans-serif;
-  font-weight: 800;
-  font-stretch: 106%;
+  font-weight: 750;
+  font-stretch: 88%;
   letter-spacing: -0.015em;
 }
 /* the headings of a page's text: the same family, lighter and not widened, so long titles stay easy to read */
