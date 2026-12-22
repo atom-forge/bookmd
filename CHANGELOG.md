@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.9] - 2026-12-22
+
 ### Added
 
 - The front page in several languages: next to `books.md`, `books.hu.md` holds its whole text in Hungarian, with its own title. `books.md` names its own language (`language: en`). The reader sees it in the browser's language, else in the collection's own; the small language choice next to the number of books also changes the text, and the site remembers it.
