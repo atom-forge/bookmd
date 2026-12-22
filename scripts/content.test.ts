@@ -437,3 +437,32 @@ test('titles fall back from frontmatter to the shallowest heading', async () => 
     expect(['a', 'b', 'c'].map(name => graph.pages.find(page => page.slug === `web/${name}`)!.title)).toEqual(['Shallow', 'From frontmatter', 'c']);
   });
 });
+
+test('the front page has its text in other languages from the files next to the entry file', async () => {
+  const book = { 'web/course.md': md({ language: 'en' }, '# Web') };
+  const own = md({ language: 'en', courses: ['[[web/course.md]]'] }, '# Courses\nWelcome.');
+  await fixture({
+    ...book, 'courses.md': own,
+    'courses.hu.md': md({ title: 'Kurzusok' }, 'Üdv! [Web](web/course.md), [névjegy](rolunk.md)\n\n## Rólunk\n\nHosszabb szöveg.'),
+    'courses.old.md': '# Not a language', 'rolunk.md': '# Rólunk'
+  }, async root => {
+    const graph = await build(root);
+    expect(graph.languages).toEqual(['en', 'hu']);
+    const front = graph.pages.find(page => page.slug === '')!;
+    expect(front.title).toBe('Courses');
+    expect(front.translations).toHaveLength(1);
+    expect(front.translations![0]).toMatchObject({ language: 'hu', title: 'Kurzusok' });
+    expect(front.translations![0].html).toContain('href="/web/"');
+    expect(front.translations![0].html).toContain('<h2 id="rólunk">');
+    expect(graph.pages.some(page => page.slug === 'rolunk')).toBe(true);
+    expect(graph.pages.some(page => page.slug === 'courses.hu')).toBe(false);
+  });
+  // without its own language named, the collection is as it was
+  await fixture({ ...book, 'courses.md': catalog, 'courses.hu.md': '# Kurzusok' }, async root => {
+    const graph = await build(root);
+    expect(graph.languages).toBeUndefined();
+    expect(graph.pages.find(page => page.slug === '')!.translations).toBeUndefined();
+  });
+  await fixture({ ...book, 'courses.md': own, 'courses.hu.md': md({ courses: [] }, '# Kurzusok') }, async root => { await expect(build(root)).rejects.toThrow('"courses" belongs in'); });
+  await fixture({ ...book, 'courses.md': own, 'courses.en.md': '# Again' }, async root => { await expect(build(root)).rejects.toThrow('Two texts in the language en'); });
+});

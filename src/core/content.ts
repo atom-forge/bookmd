@@ -20,6 +20,7 @@ import type { Root as HtmlRoot, Element } from 'hast';
 
 import { parse as parseYaml } from 'yaml';
 import { bookListKey } from './book-list';
+import { languagePattern, translationFiles, type Translation } from './translations';
 import { remarkCallouts, rehypeCalloutIcons } from './callouts';
 import { rehypeFileTree } from './file-tree';
 
@@ -51,6 +52,8 @@ export type ContentPage = NavItem & {
   headings: { id: string; title: string; depth: number }[];
   /** The page's help entries (`<!-- help: key -->` after a heading), with their final keys. */
   help?: { key: string; id: string; title: string; html: string }[];
+  /** The front page only: its title and text in the collection's other languages. */
+  translations?: Translation[];
 };
 export type Course = {
   slug: string; name: string; subtitle: string; authors: string[]; released: string | null; copyright: string; license: string;
@@ -88,7 +91,12 @@ export function normalizeTag(tag: string): string {
 import { defaultTheme, type Theme } from './theme';
 export { defaultTheme, type Theme };
 
-export type ContentGraph = { branding?: string; theme?: Theme; exportManifest?: { course: string; source: string; number: number[]; filename: string }[]; pages: ContentPage[]; navigation: NavItem[]; courses: Course[] };
+export type ContentGraph = {
+  branding?: string; theme?: Theme;
+  /** The languages of the front page's text, the collection's own (`language` in its entry file) first; missing when it names none. */
+  languages?: string[];
+  exportManifest?: { course: string; source: string; number: number[]; filename: string }[]; pages: ContentPage[]; navigation: NavItem[]; courses: Course[];
+};
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 const safeSchemes = new Set(['http', 'https', 'mailto', 'tel']);
 const external = /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i;
@@ -494,6 +502,14 @@ export async function processContent(source: ContentSource, entrypoint: string, 
   if (catalog.metadata.branding !== undefined && typeof catalog.metadata.branding !== 'string') throw new Error(`Invalid branding in ${start}: expected text`);
   graph.branding = typeof catalog.metadata.branding === 'string' ? catalog.metadata.branding.trim() : '';
   graph.theme = await themeOf(catalog.metadata.theme, start, async logo => /^https:\/\//i.test(logo) ? logo : await asset(await target(start, logo), 'embed'));
+  // The front page's text in other languages: `books.hu.md` next to `books.md`, read when `books.md` names its own language.
+  const ownLanguage = typeof catalog.metadata.language === 'string' ? catalog.metadata.language.trim() : '';
+  const translated = ownLanguage && source.list ? translationFiles(start, await source.list(dirname(start))) : [];
+  if (translated.length && !languagePattern.test(ownLanguage)) throw new Error(`Invalid language in ${start}: use a code such as en, hu or pt-BR`);
+  for (const [index, { language, name }] of translated.entries()) {
+    if ([ownLanguage, ...translated.slice(0, index).map(item => item.language)].some(other => other.toLowerCase() === language.toLowerCase())) throw new Error(`Two texts in the language ${language}: ${name} and ${basename(start)} or another file`);
+  }
+  if (languagePattern.test(ownLanguage)) graph.languages = [ownLanguage, ...translated.map(item => item.language)];
   const bookKey = bookListKey(catalog.metadata, start);
   const coursePaths = referencePaths(catalog.metadata[bookKey], bookKey, start);
   for (const path of coursePaths) {
@@ -665,6 +681,29 @@ export async function processContent(source: ContentSource, entrypoint: string, 
       }
     }
   }
+  /** The front page's text in another language: a page body like that of the entry file, whose settings stay in the entry file. */
+  async function translation(file: string, language: string): Promise<Translation> {
+    let title = '', html = '';
+    const texts: string[] = [];
+    const usedIds = new Set<string>();
+    async function append(file: string, ancestors: string[]) {
+      if (ancestors.includes(file)) throw new Error(`Circular sources: ${[...ancestors, file].join(' -> ')}`);
+      const { tree, sources, metadata } = await document(file);
+      if (!ancestors.length) {
+        const misplaced = ['books', 'courses', 'children', 'branding', 'theme'].find(key => key in metadata);
+        if (misplaced) throw new Error(`"${misplaced}" belongs in ${start}, not in its translation ${file}`);
+        if (typeof metadata.title === 'string') title = metadata.title.trim();
+      }
+      title ||= headingTitle(tree);
+      await expandEmbeds(tree, file, [...ancestors, file]);
+      texts.push(toString(tree));
+      await rewriteLinks(tree, file);
+      html += (await renderSource(tree, usedIds)).html + '\n';
+      for (const source of sources) await append(await markdownTarget(file, source), [...ancestors, file]);
+    }
+    await append(file, []);
+    return { language, title: title || titleFallback, html, text: texts.join('\n') };
+  }
     for (let cursor = 0; cursor < queue.length; cursor++) {
       const slug = queue[cursor];
       let title = titles.get(slug) || '';
@@ -713,6 +752,11 @@ export async function processContent(source: ContentSource, entrypoint: string, 
       const inTree = parents.has(slug);
       graph.pages.push({ course: owner(files.get(slug)!), slug, title, parent, ...(type !== undefined ? { type } : {}), inTree, authors, tags, requires, teaches, html, text: texts.join('\n'), headings, ...pageHelp(helps), previous: siblings.get(slug)?.previous ?? null, next: siblings.get(slug)?.next ?? null });
       if (inTree) graph.navigation.push({ slug, title, parent });
+      if (slug === '' && translated.length) {
+        const translations: Translation[] = [];
+        for (const { language, name } of translated) translations.push(await translation(await contained(resolve(dirname(start), name)), language));
+        graph.pages.at(-1)!.translations = translations;
+      }
     }
 
   // Reject hierarchy cycles even when a branch is reached through an ordinary link.

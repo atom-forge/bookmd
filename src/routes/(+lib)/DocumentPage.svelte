@@ -18,6 +18,9 @@
   import SearchDialog from './SearchDialog.svelte';
   import ThemeStyle from './ThemeStyle.svelte';
   import { publishedHref } from './page-href';
+  import { labelsFor, provideLabels } from './labels';
+  import { languageKey, reader, savedLanguage, saveLanguage } from './reader-language.svelte';
+  import { chooseLanguage } from '$lib/language';
 
   // Every page of the site: the collection's front page, a book's start page, and a reading page.
   let { data }: { data: PortalPageData } = $props();
@@ -31,7 +34,21 @@
   let introHeight = $state(0);
   const attached = $derived(data.page.slug === '' && (!introHeight || scrolled < introHeight - 24));
   let contextSlug = $state('');
-  onMount(() => { mounted = true; });
+  onMount(() => {
+    mounted = true;
+    if (data.languages.length > 1) {
+      const asked = data.page.slug === '' ? new URLSearchParams(location.search).getAll('lang').at(-1) : null;
+      if (asked || !reader.language) reader.language = chooseLanguage(data.languages, [asked, reader.language, savedLanguage(), ...navigator.languages]);
+    }
+    document.documentElement.classList.remove('choosing-language');
+  });
+  // The front page's text and the interface are in the reader's language, else in the collection's own.
+  const language = $derived(data.languages.find(item => item === reader.language) ?? data.languages[0] ?? null);
+  const labels = $derived(labelsFor(language));
+  provideLabels({ get t() { return labels; } });
+  const text = $derived(data.page.translations?.find(item => item.language === language) ?? { title: data.page.title, html: data.articleHtml });
+  // Runs before the first paint: when another text than the prerendered one will be shown, the text waits for it.
+  const waiting = $derived(`<script>try{var l=${JSON.stringify(data.languages)},p=function(x){return x.toLowerCase().split('-')[0]},w=[new URLSearchParams(location.search).getAll('lang').pop(),localStorage.getItem(${JSON.stringify(languageKey)})].concat(navigator.languages).filter(function(x){return x&&l.some(function(y){return p(x)===p(y)})})[0];if(w&&p(w)!==p(l[0]))document.documentElement.classList.add('choosing-language')}catch(e){}<\/script>`);
   // A page outside the tree keeps the tree open where the reader came from.
   $effect(() => {
     if (!mounted) return;
@@ -62,7 +79,7 @@
 </script>
 
 <svelte:head>
-  <title>{data.page.title} · {data.branding || 'BookMD'}</title>
+  <title>{text.title} · {data.branding || 'BookMD'}</title>
   <meta name="description" content={description} />
   <meta property="og:type" content={front ? 'website' : 'article'} />
   <meta property="og:title" content={data.page.title} />
@@ -77,20 +94,21 @@
     <meta property="og:image:alt" content={data.course?.name ?? data.page.title} />
   {/if}
   <meta name="twitter:card" content={shareImage ? 'summary_large_image' : 'summary'} />
+  {#if front && data.languages.length > 1}{@html waiting}{/if}
 </svelte:head>
 
-<a class="bg-canvas fixed -top-20 left-5 z-[100] rounded-xl p-3 focus:top-2.5" href="#main">Skip to content</a>
+<a class="bg-canvas fixed -top-20 left-5 z-[100] rounded-xl p-3 focus:top-2.5" href="#main">{labels.skip}</a>
 <ThemeStyle theme={data.theme}/>
 <svelte:window bind:scrollY={scrolled}/>
 <SearchDialog bind:this={search} book={searchedBook} courses={data.courses}/>
 
 <!-- at least as tall as the window, so the footer is at the bottom of a short page too -->
-<div class="flex min-h-dvh flex-col">
+<div class="flex min-h-dvh flex-col" lang={language ?? undefined}>
   <SiteHeader {attached} branding={data.branding} logo={data.theme.logo} course={data.course} onmenu={() => navigation?.show()} onsearch={() => search?.open()}/>
   <div class="grow">
     {#if front}
       <main id="main" tabindex="-1" class="mx-auto w-full max-w-[90rem] outline-none">
-        <CourseCatalog {scrolled} {attached} bind:height={introHeight} title={data.page.title} html={data.articleHtml} dark={theme.dark} courses={data.courses}/>
+        <CourseCatalog {scrolled} {attached} bind:height={introHeight} title={text.title} html={text.html} dark={theme.dark} courses={data.courses} languages={data.languages} {language} onlanguage={saveLanguage}/>
       </main>
     {:else}
       <div class="mx-auto grid w-full max-w-[90rem] gap-x-10 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_14rem]">

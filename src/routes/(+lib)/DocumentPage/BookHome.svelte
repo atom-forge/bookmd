@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLabels } from '../labels';
   import { Icon } from '@atom-forge/ui';
   import { ArrowRight } from 'lucide-svelte';
   import { usePageHref } from '../page-href';
@@ -9,8 +10,9 @@
 
   // The start page of a book: its cover, title and details, where to start reading, and its chapters.
   let { course, chapters, first }: { course: NonNullable<PortalPageData['course']>; chapters: NavItem[]; first: PortalPageData['next'] } = $props();
+  const labels = useLabels();
   const href = usePageHref();
-  const info = $derived([course.released ? `Released ${course.released}` : '', course.copyright, course.license].filter(Boolean));
+  const info = $derived([course.released ? labels.t.released(course.released) : '', course.copyright, course.license].filter(Boolean));
 </script>
 
 <VersionPicker {course}/>
@@ -26,14 +28,14 @@
     </div>
     {#if info.length}<p class="text-muted-contrast mt-4 text-xs">{info.join(' · ')}</p>{/if}
     {#if first}
-      <a href={href(first.slug)} class="btn-accent mt-7 inline-flex h-12 items-center gap-2 rounded-full px-6 font-semibold transition-transform active:scale-[0.98]">Start reading<Icon icon={ArrowRight} size="4"/></a>
+      <a href={href(first.slug)} class="btn-accent mt-7 inline-flex h-12 items-center gap-2 rounded-full px-6 font-semibold transition-transform active:scale-[0.98]">{labels.t.startReading}<Icon icon={ArrowRight} size="4"/></a>
     {/if}
   </div>
 </section>
 
 {#if chapters.length}
   <section class="mt-12" aria-labelledby="book-contents">
-    <h2 id="book-contents" class="text-muted-contrast text-xs font-semibold tracking-[0.15em] uppercase">Contents</h2>
+    <h2 id="book-contents" class="text-muted-contrast text-xs font-semibold tracking-[0.15em] uppercase">{labels.t.contents}</h2>
     <ol class="mt-4 grid gap-2 sm:grid-cols-2">
       {#each chapters as chapter (chapter.slug)}
         <li>

@@ -1,8 +1,9 @@
 import { readFile, readdir, writeFile, mkdir, copyFile, realpath, rm, cp, mkdtemp, appendFile, stat } from 'node:fs/promises';
 import { hostFont } from './theme-font';
-import { resolve, relative, extname, sep, isAbsolute, basename } from 'node:path';
+import { resolve, relative, extname, sep, isAbsolute, basename, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { processContent, type ContentGraph, type CourseVersion } from '../src/core/content';
+import { translationFiles } from '../src/core/translations';
 import { assemble, bookPath, type Assembly, type AssembledVersions, type BookValidator } from './assemble';
 import type { Pins } from './git-source';
 import { gitEntries, gitSlugs, gitVersions } from './registry';
@@ -111,11 +112,15 @@ export async function generate(config: { contentRoot: string; entrypoint: string
   const assembly = await assemble(config, workRoot, await gitEntries(config.contentRoot, config.entrypoint), { ...options, slugs: await gitSlugs(config.contentRoot, config.entrypoint), versions: await gitVersions(config.contentRoot, config.entrypoint), validate: bookValidator(config, workRoot, base) });
   const graph = await buildGraph(resolve(assembly.contentRoot), assembly.entrypoint, base, output('static/content-assets'), config.title, assembly.sealed, assembly.mounts);
   markVersions(graph, assembly.versions);
-  await reportAssembly(assembly, await largeAssetWarnings(output('static/content-assets')));
+  const unread = graph.languages ? [] : translationFiles(config.entrypoint, await readdir(resolve(config.contentRoot, dirname(config.entrypoint))));
+  await reportAssembly(assembly, [
+    ...unread.map(({ name }) => `${name} is not shown: name the language of ${basename(config.entrypoint)} in its frontmatter (for example "language: en")`),
+    ...await largeAssetWarnings(output('static/content-assets'))
+  ]);
   if (graph.theme) graph.theme.fontCss = await hostFont(graph.theme.font, output('static'), base);
   await mkdir(output('src/lib/generated'), { recursive: true });
   await writeFile(output('src/lib/generated/content.json'), JSON.stringify(graph));
-  await writeFile(output('src/lib/generated/catalog.json'), JSON.stringify({ branding: graph.branding || '', theme: graph.theme, page: graph.pages.find(page => page.slug === '')!, courses: graph.courses.filter(course => !course.archiveOf) }));
+  await writeFile(output('src/lib/generated/catalog.json'), JSON.stringify({ branding: graph.branding || '', theme: graph.theme, languages: graph.languages, page: graph.pages.find(page => page.slug === '')!, courses: graph.courses.filter(course => !course.archiveOf) }));
   await writeFile(output('static/.nojekyll'), '');
   console.log(`Generated ${graph.pages.length} pages in ${graph.courses.length} courses${assembly.sources.length ? ` (${assembly.sources.length} from Git)` : ''}.`);
   return { graph, assembly };

@@ -5,22 +5,27 @@
   import { filterCourses, languages, languagesFromQuery, languagesToQuery } from './course-filter';
   import BookCover from '../BookCover.svelte';
   import Article from './Article.svelte';
-  import type { Course } from '../../../core/content';
+  import { useLabels } from '../labels';
+  import { normalizeTag, type Course } from '../../../core/content';
 
   // The front page of the collection: its title and introduction in one box with the bar above (`scrolled` cuts off what
   // is behind the bar, `attached` is false when all of it is); then the books as covers, with a small choice of language. The search is in the bar above.
-  let { title, html, dark, courses, scrolled = 0, attached = true, height = $bindable(0) }: {
-    title: string; html: string; dark: boolean; courses: Course[]; scrolled?: number; attached?: boolean; height?: number;
+  // `languages`: those of the title and the introduction, shown here in `language`; with more than one, choosing a
+  // language also changes the text (`onlanguage`), so there is one choice at a time.
+  let { title, html, dark, courses, languages: texts = [], language = null, onlanguage, scrolled = 0, attached = true, height = $bindable(0) }: {
+    title: string; html: string; dark: boolean; courses: Course[]; languages?: string[]; language?: string | null; onlanguage?: (language: string) => void; scrolled?: number; attached?: boolean; height?: number;
   } = $props();
   const href = usePageHref();
+  const labels = useLabels();
   let chosen = $state<string[]>([]);
   let ready = $state(false);
   const results = $derived(filterCourses(courses, chosen));
-  const available = $derived(languages(courses, chosen));
+  const available = $derived(languages(courses, chosen, texts));
 
   // The choice lives in the address (?lang=hu), so a filtered list can be shared.
   onMount(() => {
-    chosen = languagesFromQuery(new URLSearchParams(location.search), courses);
+    chosen = languagesFromQuery(new URLSearchParams(location.search), courses, texts);
+    if (texts.length > 1) chosen = chosen.slice(-1);
     ready = true;
   });
   $effect(() => {
@@ -30,14 +35,20 @@
   });
   // the colour of a book's back: its own colour, else the one its cover draws from the title (as BookCover does)
   const baseOf = (course: Course) => course.color ?? `hsl(${[...course.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 17)} 55% 38%)`;
-  const toggle = (key: string) => { chosen = chosen.includes(key) ? chosen.filter(item => item !== key) : [...chosen, key]; };
+  function toggle(key: string) {
+    const off = chosen.includes(key);
+    if (texts.length < 2) { chosen = off ? chosen.filter(item => item !== key) : [...chosen, key]; return; }
+    chosen = off ? [] : [key];
+    const text = texts.find(item => normalizeTag(item) === key);
+    if (text && !off) onlanguage?.(text);
+  }
 </script>
 
 <!-- the backdrop of the BookMD site: a fine dot grid under an accent glow, fading out downwards -->
 <div class="backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[56rem]" aria-hidden="true"></div>
 
 <section bind:offsetHeight={height} class="border-frame bg-canvas mx-3 -mt-px flex flex-col rounded-b-3xl border border-t-0 shadow-lg shadow-black/5 sm:mx-6 {attached ? '' : 'invisible'}" style:clip-path="inset({Math.max(0, scrolled)}px -3rem -3rem)">
-  <div class="mx-6 mt-5 mb-7 max-w-3xl">
+  <div class="localized mx-6 mt-5 mb-7 max-w-3xl" lang={language ?? undefined}>
     <h1 class="headline ink text-3xl leading-[1.1] text-balance sm:text-4xl">{title}</h1>
     <!-- the introduction is short text on a card: closer together than a page of a book -->
     <div class="mt-3 [&_hr]:my-5 [&_p]:my-3 [&_.prose>div>:last-child]:mb-0">
@@ -47,19 +58,19 @@
 </section>
 
 <!-- in line with the content of the box above, not with its edge -->
-<section class="mx-9 mt-7 sm:mx-12" aria-label="Books">
+<section class="mx-9 mt-7 sm:mx-12" aria-label={labels.t.books}>
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <p role="status" aria-atomic="true" class="text-muted-contrast text-sm">
+    <p role="status" aria-atomic="true" class="localized text-muted-contrast text-sm">
       {#if !courses.length}
-        No books available yet.
+        {labels.t.noBooks}
       {:else}
-        {chosen.length ? `${results.length} of ` : ''}{courses.length} {courses.length === 1 ? 'book' : 'books'}
+        {results.length < courses.length ? labels.t.someBooks(results.length, courses.length) : labels.t.bookCount(courses.length)}
       {/if}
     </p>
     {#if available.length > 1}
-      <div class="flex flex-wrap gap-1" role="group" aria-label="Language">
+      <div class="flex flex-wrap gap-1" role="group" aria-label={labels.t.language}>
         {#each available as option (option.key)}
-          <button type="button" class="h-5 rounded-full border px-2 text-[10px] font-semibold tracking-wide uppercase {option.selected ? 'border-accent bg-accent text-white' : 'border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 bg-canvas/60'}" aria-pressed={option.selected} title="{option.count} {option.count === 1 ? 'book' : 'books'}" onclick={() => toggle(option.key)}>{option.label}</button>
+          <button type="button" class="h-5 rounded-full border px-2 text-[10px] font-semibold tracking-wide uppercase {option.selected ? 'border-accent bg-accent text-white' : option.key === normalizeTag(language ?? '') && texts.length > 1 ? 'border-canvas-contrast/40 text-canvas-contrast bg-canvas/60' : 'border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 bg-canvas/60'}" aria-pressed={option.selected} title={labels.t.bookCount(option.count)} onclick={() => toggle(option.key)}>{option.label}</button>
         {/each}
       </div>
     {/if}
@@ -91,6 +102,16 @@
 </section>
 
 <style>
+  /* the text waits for the reader's language (see DocumentPage), so the collection's own does not flash first; if the
+     page's script does not come, it is shown anyway */
+  :global(html.choosing-language) .localized {
+    animation: localized 0s 3s backwards;
+  }
+  @keyframes localized {
+    from {
+      visibility: hidden;
+    }
+  }
   .backdrop {
     background:
       linear-gradient(to bottom, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 22rem),

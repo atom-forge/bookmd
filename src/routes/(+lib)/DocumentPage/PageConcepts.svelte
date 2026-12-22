@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { useLabels } from '../labels';
   let { requires, teaches, class: classes }: { requires: string[]; teaches: string[]; class?: string } = $props();
+  const labels = useLabels();
   const groups = $derived([
-    { label: 'Prerequisites', concepts: requires },
-    { label: 'Teaches', concepts: teaches }
+    { label: labels.t.prerequisites, concepts: requires },
+    { label: labels.t.teaches, concepts: teaches }
   ].filter(group => group.concepts.length));
 </script>
 

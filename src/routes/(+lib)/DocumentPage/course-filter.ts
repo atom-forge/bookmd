@@ -3,15 +3,17 @@ import { normalizeTag, type Course } from '../../../core/content';
 export type Language = { key: string; label: string; count: number; selected: boolean };
 const languageOf = (course: Course) => normalizeTag(course.language);
 
-/** The books in one of the chosen languages (normalized keys); no choice shows every book. */
-export const filterCourses = (courses: Course[], chosen: string[]): Course[] =>
-  chosen.length ? courses.filter(course => chosen.includes(languageOf(course))) : courses;
+/** The books in one of the chosen languages (normalized keys); no choice, or only languages without a book, shows every book. */
+export function filterCourses(courses: Course[], chosen: string[]): Course[] {
+  const found = courses.filter(course => chosen.includes(languageOf(course)));
+  return found.length ? found : courses;
+}
 
-/** The languages of the books, with the number of books in each. */
-export function languages(courses: Course[], chosen: string[]): Language[] {
-  const known = new Map<string, string>();
+/** The languages of the books, with the number of books in each, and those of the front page's text (`texts`) when it has several. */
+export function languages(courses: Course[], chosen: string[], texts: string[] = []): Language[] {
+  const known = new Map<string, string>(texts.length > 1 ? texts.map(text => [normalizeTag(text), text]) : []);
   for (const course of courses) if (course.language && !known.has(languageOf(course))) known.set(languageOf(course), course.language);
-  return [...known].map(([key, label]) => ({ key, label, selected: chosen.includes(key), count: filterCourses(courses, [key]).length }))
+  return [...known].map(([key, label]) => ({ key, label, selected: chosen.includes(key), count: courses.filter(course => languageOf(course) === key).length }))
     .sort((a, b) => a.label.localeCompare(b.label, 'hu'));
 }
 
@@ -20,9 +22,10 @@ export function languagesToQuery(chosen: string[], search: URLSearchParams = new
   for (const key of chosen) search.append('lang', key);
   return search;
 }
-/** The chosen languages of a query string; a language that no book has is dropped. */
-export function languagesFromQuery(search: URLSearchParams, courses: Course[]): string[] {
-  return [...new Set(search.getAll('lang'))].filter(key => filterCourses(courses, [key]).length);
+/** The chosen languages of a query string; one that neither a book nor the front page's text has is dropped. */
+export function languagesFromQuery(search: URLSearchParams, courses: Course[], texts: string[] = []): string[] {
+  const known = new Set(languages(courses, [], texts).map(language => language.key));
+  return [...new Set(search.getAll('lang'))].filter(key => known.has(key));
 }
 
 /** A book the search found, with its authors and tags that matched. */

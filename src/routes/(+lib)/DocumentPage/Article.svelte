@@ -1,16 +1,19 @@
 <script lang="ts">
+  import { useLabels } from '../labels';
   import { onMount, tick } from 'svelte';
   import { ProseMarkdown } from '@atom-forge/ui';
   import { mountDiagram, type MountedDiagram } from '$lib/diagrams/index.js';
   import '$lib/diagrams/style.css';
   // `hideTitle`: the page shows the title itself (a book's start page), so the document's own first heading is left out.
   let { html, dark = false, hideTitle = false }: { html: string; dark?: boolean; hideTitle?: boolean } = $props();
+  const labels = useLabels();
   let container: HTMLDivElement;
   let mounted = $state(false);
   onMount(() => { mounted = true; });
   $effect(() => {
     const current = html;
     const theme = dark;
+    const t = labels.t;
     if (!mounted) return;
     let cancelled = false;
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -27,8 +30,8 @@
         wrapper.className = 'not-prose group relative my-6 min-w-0';
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = 'Copy';
-        button.setAttribute('aria-label', 'Copy code');
+        button.textContent = t.copy;
+        button.setAttribute('aria-label', t.copyCode);
         button.setAttribute('aria-live', 'polite');
         button.className = 'absolute right-2 top-2 z-10 opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto cursor-pointer rounded border border-frame bg-canvas px-2.5 py-1 text-xs text-canvas-contrast hover:bg-frame focus-visible:outline-2 focus-visible:outline-accent';
         button.addEventListener('click', async () => {
@@ -36,15 +39,15 @@
           try {
             await navigator.clipboard.writeText(code.textContent || '');
             if (cancelled) return;
-            button.textContent = 'Copied!';
+            button.textContent = t.copied;
           } catch {
             if (cancelled) return;
-            button.textContent = 'Copy failed';
+            button.textContent = t.copyFailed;
           }
           const timer = setTimeout(() => {
             timers.delete(timer);
             if (cancelled) return;
-            button.textContent = 'Copy';
+            button.textContent = t.copy;
             button.disabled = false;
           }, 2000);
           timers.add(timer);

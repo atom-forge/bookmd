@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLabels } from '../labels';
   import { onMount, tick, untrack } from 'svelte';
   import { usePageHref } from '../page-href';
   import { Icon } from '@atom-forge/ui';
@@ -9,6 +10,7 @@
   let { items, courseSlug, courseName, activeSlug, contextSlug }: {
     items: NavItem[]; courseSlug: string; courseName: string; activeSlug: string; contextSlug: string;
   } = $props();
+  const labels = useLabels();
   const href = usePageHref();
   const root = $derived(courseMenu(items, courseSlug));
   let openPath = $state<string[]>(untrack(() => courseOpenPath(items, contextSlug, courseSlug)));
@@ -49,8 +51,8 @@
 </script>
 
 {#snippet navigation(mobile: boolean)}
-  <nav class="my-2 min-w-0" aria-label="Book contents">
-    <a class="mx-0 mb-3 flex min-w-0 items-center gap-1.5 rounded px-2 py-2 text-xs text-muted-contrast hover:text-canvas-contrast focus-visible:outline-2 focus-visible:outline-accent" href={href('')}><Icon icon={ArrowLeft} size="4"/>All Books</a>
+  <nav class="my-2 min-w-0" aria-label={labels.t.bookContents}>
+    <a class="mx-0 mb-3 flex min-w-0 items-center gap-1.5 rounded px-2 py-2 text-xs text-muted-contrast hover:text-canvas-contrast focus-visible:outline-2 focus-visible:outline-accent" href={href('')}><Icon icon={ArrowLeft} size="4"/>{labels.t.allBooks}</a>
     {#if root}
       <a class="mb-3 flex min-w-0 items-baseline gap-1.5 rounded px-2 py-2 text-[13px] leading-relaxed font-semibold text-canvas-contrast [overflow-wrap:anywhere] hover:text-accent focus-visible:outline-2 focus-visible:outline-accent aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent" href={href(courseSlug)} aria-current={activeSlug === courseSlug ? 'page' : undefined} onclick={() => select(courseSlug, mobile)}>
         {#if root.chapter !== undefined}
@@ -66,11 +68,11 @@
 <aside class="sticky top-24 hidden max-h-[calc(100dvh-7rem)] min-w-0 self-start overflow-y-auto overscroll-contain lg:block">
   {@render navigation(false)}
 </aside>
-<dialog bind:this={dialog} id={`${prefix}-panel`} aria-label="Book contents" class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-transparent text-canvas-contrast backdrop:bg-black/50" onclose={closed} onclick={(event) => { if (event.target === dialog) close(); }}>
+<dialog bind:this={dialog} id={`${prefix}-panel`} aria-label={labels.t.bookContents} class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-transparent text-canvas-contrast backdrop:bg-black/50" onclose={closed} onclick={(event) => { if (event.target === dialog) close(); }}>
   <div class="m-2 flex h-[calc(100%-1rem)] w-[min(360px,calc(100vw-32px))] flex-col overflow-hidden rounded-3xl border border-frame bg-canvas shadow-xl">
     <div class="mx-4 mt-4 mb-2 flex shrink-0 items-start justify-between gap-3">
       <h2 class="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{courseName}</h2>
-      <button class="grid size-10 shrink-0 place-items-center rounded hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent" aria-label="Close the contents" onclick={close}><X size={24} aria-hidden="true"/></button>
+      <button class="grid size-10 shrink-0 place-items-center rounded hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent" aria-label={labels.t.closeContents} onclick={close}><X size={24} aria-hidden="true"/></button>
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">{@render navigation(true)}</div>
   </div>

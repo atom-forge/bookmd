@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLabels } from './labels';
   import { onMount, tick } from 'svelte';
   import { Icon, Switch, getThemeManager } from '@atom-forge/ui';
   import { Menu, Moon, Search, Sun } from 'lucide-svelte';
@@ -12,6 +13,7 @@
   let { branding = '', logo = null, course = null, attached = false, onmenu, onsearch }: {
     branding?: string; logo?: string | null; course?: PortalPageData['course']; attached?: boolean; onmenu?: () => void; onsearch: () => void;
   } = $props();
+  const labels = useLabels();
   const theme = getThemeManager();
   let ready = $state(false);
   onMount(async () => { await tick(); ready = true; });
@@ -22,9 +24,9 @@
   <!-- as wide as the page's content (90rem with its 1.5rem margins), not the whole window -->
   <div class="border-frame pointer-events-auto mx-auto flex max-w-[87rem] h-16 items-center gap-2 border sm:gap-3 {attached ? 'bg-canvas rounded-t-3xl border-b-0' : 'bg-canvas/85 rounded-full shadow-lg shadow-black/5 backdrop-blur'}">
     {#if course && onmenu}
-      <button type="button" class="hover:bg-canvas-contrast/6 ml-2.5 grid size-11 shrink-0 place-items-center rounded-full lg:hidden" aria-label="Contents" onclick={onmenu}><Icon icon={Menu} size="5"/></button>
+      <button type="button" class="hover:bg-canvas-contrast/6 ml-2.5 grid size-11 shrink-0 place-items-center rounded-full lg:hidden" aria-label={labels.t.contents} onclick={onmenu}><Icon icon={Menu} size="5"/></button>
     {/if}
-    <a class="flex min-w-0 shrink-0 flex-col justify-center hover:opacity-90 {course && onmenu ? 'ml-1 lg:ml-6' : 'ml-6'}" href={href('')} title="All books">
+    <a class="flex min-w-0 shrink-0 flex-col justify-center hover:opacity-90 {course && onmenu ? 'ml-1 lg:ml-6' : 'ml-6'}" href={href('')} title={labels.t.allBooks}>
       {#if logo}
         <img src={logo} alt={branding || 'Logo'} class="h-8 max-w-44 w-auto self-start object-contain"/>
       {:else}
@@ -47,15 +49,15 @@
       <a class="text-muted-contrast hidden min-w-0 truncate text-xs tracking-wide uppercase sm:block" href={href('')}>{branding}</a>
     {/if}
     <div class="mr-2.5 ml-auto flex shrink-0 items-center gap-1">
-      <button type="button" class="border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 flex h-10 items-center gap-2 rounded-full border sm:w-52 sm:px-3.5 max-sm:w-10 max-sm:justify-center" onclick={onsearch} aria-label={course ? 'Search this book' : 'Search'}>
+      <button type="button" class="border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 flex h-10 items-center gap-2 rounded-full border sm:w-52 sm:px-3.5 max-sm:w-10 max-sm:justify-center" onclick={onsearch} aria-label={course ? labels.t.searchBook : labels.t.search}>
         <Icon icon={Search} size="4"/>
-        <span class="hidden text-sm sm:inline">{course ? 'Search this book' : 'Search'}</span>
+        <span class="hidden text-sm sm:inline">{course ? labels.t.searchBook : labels.t.search}</span>
         <kbd class="border-frame ml-auto hidden rounded border px-1.5 font-sans text-[11px] sm:inline">/</kbd>
       </button>
       <!-- drawn when the saved theme is known, so it never shows the wrong side; its label is only for screen readers;
            its thumb is white in both themes, so the icon's colour is fixed -->
       <span class="mx-2 flex h-10 w-11 items-center">
-        {#if ready}<Switch bind:value={theme.dark} label="Dark theme" icons={{ on: Moon, off: Sun }} class="h-10 [&>span]:sr-only [&_svg]:size-3.5 [&_svg]:text-stone-600"/>{/if}
+        {#if ready}<Switch bind:value={theme.dark} label={labels.t.darkTheme} icons={{ on: Moon, off: Sun }} class="h-10 [&>span]:sr-only [&_svg]:size-3.5 [&_svg]:text-stone-600"/>{/if}
       </span>
     </div>
   </div>

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { useLabels } from './labels';
   import type { Theme } from '../../core/theme';
   // The foot of every page: the collection's own text and links, and (unless the collection hides it) what made the
   // site with a way to support it.
   let { footer }: { footer: Theme['footer'] } = $props();
+  const labels = useLabels();
 </script>
 
 <footer class="border-frame text-muted-contrast mx-3 mt-16 mb-6 flex flex-col items-center gap-2 border-t pt-6 text-xs sm:mx-6">
@@ -14,9 +16,9 @@
   {/if}
   {#if footer.bookmd}
     <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-      <a class="hover:text-accent" href="https://bookmd.atomforge.eu" rel="noopener">Built with BookMD</a>
+      <a class="hover:text-accent" href="https://bookmd.atomforge.eu" rel="noopener">{labels.t.builtWith}</a>
       <span aria-hidden="true">·</span>
-      <a class="hover:text-accent" href="https://github.com/sponsors/atom-forge" rel="noopener"><span aria-hidden="true">♥</span> Support BookMD</a>
+      <a class="hover:text-accent" href="https://github.com/sponsors/atom-forge" rel="noopener"><span aria-hidden="true">♥</span> {labels.t.support}</a>
     </div>
   {/if}
 </footer>

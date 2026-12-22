@@ -12,7 +12,7 @@ export function portalPage(graph: ContentGraph, slug = '') {
   const titleHeading = page.slug !== '' && firstHeading?.title === page.title ? firstHeading : null;
   const course = graph.courses.find(course => course.slug === page.course) || null;
   return {
-    page, course, branding: graph.branding || '', theme: graph.theme ?? defaultTheme(),
+    page, course, branding: graph.branding || '', theme: graph.theme ?? defaultTheme(), languages: graph.languages ?? [],
     courseTree: course ? tree.filter(item => {
       const path = breadcrumbPath(tree, item.slug);
       return path.some(parent => parent.slug === course.slug);

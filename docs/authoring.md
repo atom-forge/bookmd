@@ -65,6 +65,40 @@ Welcome.
 
 `books` and the other reference lists (`children`, `sources`) are ordered lists of quoted wikilinks. The quotes are required, otherwise YAML would read the square brackets as a nested list. Paths are relative to the declaring document, and the `.md` extension may be omitted.
 
+### The front page in several languages
+
+The front page's title and text can be given in more than one language. Name the language of `books.md` in its frontmatter, and put the other versions next to it, with the language code in the file name:
+
+```tree
+content/
+  books.md          # language: en, the list of books, the English text
+  books.hu.md       # the Hungarian text
+```
+
+```md
+---
+language: en
+books:
+  - "[[my-first-book/book.md]]"
+---
+# My books
+
+Welcome.
+```
+
+```md
+---
+title: Könyveim
+---
+Üdvözöllek.
+```
+
+- A version is a whole page of its own: its title (`title`, or the first heading) and any Markdown. The list of books, `branding` and `theme` stay in `books.md`; in a version they are an error.
+- The code is two letters, with a region if needed: `hu`, `pt-BR`.
+- The reader sees the version in the browser's language; when there is none, the text of `books.md`. The language buttons next to the number of books switch the text too, and the site remembers the choice. They also filter the books; a language that no book has leaves every book in the list.
+- The interface (search, buttons, labels) follows the same choice. It is available in English and Hungarian; in any other language it is English.
+- Without `language` in `books.md` the versions are not read, and the build warns about them.
+
 ### A ready-made starting point
 
 The quickest start is the [`bookmd-starter`](https://github.com/atom-forge/bookmd-starter) template repository: a working collection with a sample book and the publishing workflow. The steps are in the [publishing guide](deploy-a-book.md).

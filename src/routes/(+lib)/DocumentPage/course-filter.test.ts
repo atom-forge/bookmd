@@ -46,3 +46,10 @@ test('the languages survive a round trip through the query string, unknown ones 
   expect(languagesFromQuery(query, courses)).toEqual(['en', 'hu']);
   expect(languagesFromQuery(new URLSearchParams('lang=nope&lang=en&lang=en'), courses)).toEqual(['en']);
 });
+
+test('a language only the front page\'s text has can be chosen, and hides no book', () => {
+  expect(languages(courses, ['de'], ['en', 'de']).map(({ key, count, selected }) => [key, count, selected])).toEqual([['de', 0, true], ['en', 2, false], ['hu', 1, false]]);
+  expect(languages(courses, [], ['de']).map(language => language.key)).toEqual(['en', 'hu']);
+  expect(filterCourses(courses, ['de'])).toBe(courses);
+  expect(languagesFromQuery(new URLSearchParams('lang=de'), courses, ['en', 'de'])).toEqual(['de']);
+});

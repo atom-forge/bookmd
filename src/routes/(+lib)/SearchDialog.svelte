@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useLabels } from './labels';
   import { tick, untrack } from 'svelte';
   import { base } from '$app/paths';
   import { Icon } from '@atom-forge/ui';
@@ -17,8 +18,9 @@
   };
 
   let { book = null, courses = [] }: { book?: { slug: string; name: string } | null; courses?: Course[] } = $props();
+  const labels = useLabels();
   const slug = $derived(book?.slug);
-  const label = $derived(book ? `Search in ${book.name}` : 'Search the books');
+  const label = $derived(book ? labels.t.searchIn(book.name) : labels.t.searchBooks);
   let dialog: HTMLDialogElement;
   let list = $state<HTMLDivElement>();
   const href = usePageHref();
@@ -30,7 +32,7 @@
   const words = $derived(searchWords(query));
   const found = $derived(searchCourses(courses, words));
   const books = $derived([
-    { title: 'In the title', items: found.title }, { title: 'By the author', items: found.author }, { title: 'In the tags', items: found.tags }
+    { title: labels.t.inTitle, items: found.title }, { title: labels.t.byAuthor, items: found.author }, { title: labels.t.inTags, items: found.tags }
   ].filter(section => section.items.length));
 
   async function load(): Promise<Pagefind | null> {
@@ -102,12 +104,12 @@
 
 <svelte:window onkeydown={keydown}/>
 
-<dialog bind:this={dialog} aria-label="Search" class="bg-transparent backdrop:bg-black/50 backdrop:backdrop-blur-sm m-0 h-dvh max-h-none w-full max-w-none border-0 p-0" onkeydown={walk} onclick={(e) => { if (e.target === dialog) close(); }}>
+<dialog bind:this={dialog} aria-label={labels.t.search} class="bg-transparent backdrop:bg-black/50 backdrop:backdrop-blur-sm m-0 h-dvh max-h-none w-full max-w-none border-0 p-0" onkeydown={walk} onclick={(e) => { if (e.target === dialog) close(); }}>
   <div class="border-frame bg-canvas text-canvas-contrast mx-auto mt-[10vh] flex max-h-[75vh] w-[min(42rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border shadow-2xl">
     <div class="border-frame flex items-center gap-3 border-b">
       <span class="text-muted-contrast ml-5 shrink-0"><Icon icon={Search} size="5"/></span>
       <input bind:this={input} bind:value={query} type="search" placeholder={label} aria-label={label} class="h-16 min-w-0 flex-1 bg-transparent text-lg outline-none [&::-webkit-search-cancel-button]:hidden"/>
-      <button type="button" class="hover:bg-canvas-contrast/6 mr-3 grid size-10 shrink-0 place-items-center rounded-full" aria-label="Close" onclick={close}><Icon icon={X} size="5"/></button>
+      <button type="button" class="hover:bg-canvas-contrast/6 mr-3 grid size-10 shrink-0 place-items-center rounded-full" aria-label={labels.t.close} onclick={close}><Icon icon={X} size="5"/></button>
     </div>
     <div bind:this={list} class="min-h-0 overflow-y-auto" aria-live="polite">
       {#each books as section (section.title)}
@@ -129,11 +131,11 @@
         </ul>
       {/each}
       {#if status === 'unavailable'}
-        <p class="text-muted-contrast mx-6 my-8 text-center text-sm">The pages can be searched on the published site: the index is made when the site is built.</p>
+        <p class="text-muted-contrast mx-6 my-8 text-center text-sm">{labels.t.searchUnavailable}</p>
       {:else if status === 'done' && !results.length}
-        {#if !books.length}<p class="text-muted-contrast mx-6 my-8 text-center text-sm">Nothing found for “{query.trim()}”{book ? ` in ${book.name}` : ''}.</p>{/if}
+        {#if !books.length}<p class="text-muted-contrast mx-6 my-8 text-center text-sm">{labels.t.nothingFound(query.trim(), book?.name)}</p>{/if}
       {:else if results.length}
-        {#if !book}<h2 class="text-muted-contrast mx-6 mt-4 text-xs font-semibold">In the pages</h2>{/if}
+        {#if !book}<h2 class="text-muted-contrast mx-6 mt-4 text-xs font-semibold">{labels.t.inPages}</h2>{/if}
         <ul class="mt-1 mb-2">
           {#each results as result (result.url)}
             <li>
@@ -149,7 +151,7 @@
           {/each}
         </ul>
       {:else}
-        <p class="text-muted-contrast mx-6 my-8 text-center text-sm">{book ? `Type to search the pages of ${book.name}.` : 'Type to search the titles, the authors, the tags and every page of the books.'}</p>
+        <p class="text-muted-contrast mx-6 my-8 text-center text-sm">{book ? labels.t.searchHintBook(book.name) : labels.t.searchHint}</p>
       {/if}
     </div>
   </div>
