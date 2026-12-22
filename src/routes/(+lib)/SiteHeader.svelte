@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useLabels } from './labels';
   import { onMount, tick } from 'svelte';
+  import { fade } from 'svelte/transition';
   import { Icon, Switch, getThemeManager } from '@atom-forge/ui';
   import { Menu, Moon, Search, Sun } from 'lucide-svelte';
   import logoLight from '$lib/logo/bookmd-lightbg.svg';
@@ -52,9 +53,10 @@
           {#if course.subtitle}<span class="text-muted-contrast hidden truncate text-sm md:inline">{course.subtitle}</span>{/if}
         </span>
       </a>
-    {:else if branding && !logo}
-      <span class="bg-frame mx-2 hidden h-7 w-px shrink-0 sm:block" aria-hidden="true"></span>
-      <a class="text-muted-contrast hidden min-w-0 truncate text-xs tracking-wide uppercase sm:block" href={href('')}>{branding}</a>
+    {:else if branding && !logo && !attached}
+      <!-- not on top of the front page's box, where the title says it -->
+      <span in:fade={{ duration: 150 }} class="bg-frame mx-2 hidden h-7 w-px shrink-0 sm:block" aria-hidden="true"></span>
+      <a in:fade={{ duration: 150 }} class="text-muted-contrast hidden min-w-0 truncate text-xs tracking-wide uppercase sm:block" href={href('')}>{branding}</a>
     {/if}
     <div class="mr-2.5 ml-auto flex shrink-0 items-center gap-1">
       <button type="button" class="border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 flex h-10 items-center gap-2 rounded-full border sm:w-56 sm:px-3.5 max-sm:w-10 max-sm:justify-center" onclick={onsearch} aria-label={course ? labels.t.searchBook : labels.t.search}>

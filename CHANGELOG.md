@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Front page: the introduction is as wide as its box, and the collection's name is next to the logo only once the box, with the title in it, has scrolled away.
+
 ## [0.5.10] - 2026-12-22
 
 ### Added

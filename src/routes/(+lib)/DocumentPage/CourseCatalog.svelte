@@ -58,10 +58,10 @@
   </div>
 {/if}
 <section bind:offsetHeight={height} class="relative mx-3 -mt-px flex flex-col rounded-b-3xl border border-t-0 sm:mx-6 {morph?.moving ? 'z-40 border-transparent' : 'z-10 border-frame bg-canvas shadow-lg shadow-black/5'} {attached ? '' : 'invisible'}" style:clip-path={morph?.moving ? `inset(${Math.max(0, scrolled)}px 0 0)` : undefined} style:opacity={morph?.moving ? morph.text : undefined}>
-  <div class="localized mx-6 mt-5 mb-7 max-w-3xl" lang={language ?? undefined}>
+  <div class="localized mx-6 mt-5 mb-7" lang={language ?? undefined}>
     <h1 class="headline ink text-3xl leading-[1.1] text-balance sm:text-4xl">{title}</h1>
-    <!-- the introduction is short text on a card: closer together than a page of a book -->
-    <div class="mt-3 [&_hr]:my-5 [&_p]:my-3 [&_.prose>div>:last-child]:mb-0">
+    <!-- the introduction is short text on a card: as wide as the card, and closer together than a page of a book -->
+    <div class="mt-3 [&_.prose]:max-w-none [&_hr]:my-5 [&_p]:my-3 [&_.prose>div>:last-child]:mb-0">
       <Article {html} {dark} hideTitle/>
     </div>
   </div>
