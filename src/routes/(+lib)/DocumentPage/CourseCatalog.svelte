@@ -5,12 +5,14 @@
   import { filterCourses, languages, languagesFromQuery, languagesToQuery } from './course-filter';
   import BookCover from '../BookCover.svelte';
   import Article from './Article.svelte';
+  import type { BoxMorph } from '../box-morph.svelte';
   import type { Course } from '../../../core/content';
 
-  // The front page of the collection: its title and introduction in one box with the bar above (`scrolled` cuts off what
-  // is behind the bar, `attached` is false when all of it is); then the books as covers, with a small choice of language. The search is in the bar above.
-  let { title, html, dark, courses, scrolled = 0, attached = true, height = $bindable(0) }: {
-    title: string; html: string; dark: boolean; courses: Course[]; scrolled?: number; attached?: boolean; height?: number;
+  // The front page of the collection: its title and introduction in one box with the bar above
+  // (`attached` is false once it is behind the bar; while `morph` moves, the bar draws the box and this is only its
+  // text); then the books as covers, with a small choice of language. The search is in the bar above.
+  let { title, html, dark, courses, scrolled = 0, attached = true, morph, height = $bindable(0) }: {
+    title: string; html: string; dark: boolean; courses: Course[]; scrolled?: number; attached?: boolean; morph?: BoxMorph; height?: number;
   } = $props();
   const href = usePageHref();
   let chosen = $state<string[]>([]);
@@ -36,7 +38,14 @@
 <!-- the backdrop of the BookMD site: a fine dot grid under an accent glow, fading out downwards -->
 <div class="backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[56rem]" aria-hidden="true"></div>
 
-<section bind:offsetHeight={height} class="border-frame bg-canvas mx-3 -mt-px flex flex-col rounded-b-3xl border border-t-0 shadow-lg shadow-black/5 sm:mx-6 {attached ? '' : 'invisible'}" style:clip-path="inset({Math.max(0, scrolled)}px -3rem -3rem)">
+<!-- the introduction slides in behind the bar; over the bar the page's own backdrop covers it. Only layers, no cutting by
+     script: the browser may draw a scroll before `scrolled` follows it, and a cut would then be seen -->
+{#if attached}
+  <div class="bg-canvas pointer-events-none fixed inset-x-0 top-0 z-20 h-11 overflow-hidden" aria-hidden="true">
+    <div class="backdrop absolute inset-x-0 top-0 h-[56rem]" style:transform="translateY({-scrolled}px)"></div>
+  </div>
+{/if}
+<section bind:offsetHeight={height} class="relative mx-3 -mt-px flex flex-col rounded-b-3xl border border-t-0 sm:mx-6 {morph?.moving ? 'z-40 border-transparent' : 'z-10 border-frame bg-canvas shadow-lg shadow-black/5'} {attached ? '' : 'invisible'}" style:clip-path={morph?.moving ? `inset(${Math.max(0, scrolled)}px 0 0)` : undefined} style:opacity={morph?.moving ? morph.text : undefined}>
   <div class="mx-6 mt-5 mb-7 max-w-3xl">
     <h1 class="headline ink text-3xl leading-[1.1] text-balance sm:text-4xl">{title}</h1>
     <!-- the introduction is short text on a card: closer together than a page of a book -->

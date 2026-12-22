@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Scrolling the front page, the box snaps into the round bar like rubber, and stretches out of it again on the way back (not when the system asks for less motion).
+
+### Fixed
+
+- Scrolling the front page, the page's background does not show through between the bar and the box.
+
 ## [0.5.8] - 2026-12-22
 
 ### Added
