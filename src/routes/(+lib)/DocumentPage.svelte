@@ -13,10 +13,12 @@
   import DocumentMetadata from './DocumentPage/DocumentMetadata.svelte';
   import PageConcepts from './DocumentPage/PageConcepts.svelte';
   import TableOfContents from './DocumentPage/TableOfContents.svelte';
+  import Analytics from './Analytics.svelte';
   import SiteHeader from './SiteHeader.svelte';
   import SiteFooter from './SiteFooter.svelte';
   import { BoxMorph, LET_GO } from './box-morph.svelte';
   import SearchDialog from './SearchDialog.svelte';
+  import SiteIcon from './SiteIcon.svelte';
   import ThemeStyle from './ThemeStyle.svelte';
   import { publishedHref } from './page-href';
   import { labelsFor, provideLabels } from './labels';
@@ -24,10 +26,12 @@
   import { chooseLanguage } from '$lib/language';
 
   // Every page of the site: the collection's front page, a book's start page, and a reading page.
-  let { data }: { data: PortalPageData } = $props();
+  // `measured`: false in the browser preview, whose readers are its authors.
+  let { data, measured = true }: { data: PortalPageData; measured?: boolean } = $props();
   const theme = getThemeManager();
   let navigation = $state<CourseNavigation>();
   let search = $state<SearchDialog>();
+  let analytics = $state<Analytics>();
   let mounted = $state(false);
   // the front page: the bar and the introduction are one box; scrolling, the introduction slides in behind the bar, and
   // once it is gone the bar floats alone as on the other pages
@@ -106,6 +110,7 @@
 </svelte:head>
 
 <a class="bg-canvas fixed -top-20 left-5 z-[100] rounded-xl p-3 focus:top-2.5" href="#main">{labels.skip}</a>
+<SiteIcon/>
 <ThemeStyle theme={data.theme}/>
 <svelte:window bind:scrollY={scrolled}/>
 <SearchDialog bind:this={search} book={searchedBook} courses={data.courses}/>
@@ -151,5 +156,6 @@
       </div>
     {/if}
   </div>
-  <SiteFooter footer={data.theme.footer}/>
+  <SiteFooter footer={data.theme.footer} onstatistics={measured && data.analytics?.provider === 'google' ? () => analytics?.ask() : undefined}/>
+  {#if measured && data.analytics}<Analytics bind:this={analytics} analytics={data.analytics} slug={data.page.slug}/>{/if}
 </div>

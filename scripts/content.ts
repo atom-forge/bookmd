@@ -120,7 +120,7 @@ export async function generate(config: { contentRoot: string; entrypoint: string
   if (graph.theme) graph.theme.fontCss = await hostFont(graph.theme.font, output('static'), base);
   await mkdir(output('src/lib/generated'), { recursive: true });
   await writeFile(output('src/lib/generated/content.json'), JSON.stringify(graph));
-  await writeFile(output('src/lib/generated/catalog.json'), JSON.stringify({ branding: graph.branding || '', theme: graph.theme, languages: graph.languages, page: graph.pages.find(page => page.slug === '')!, courses: graph.courses.filter(course => !course.archiveOf) }));
+  await writeFile(output('src/lib/generated/catalog.json'), JSON.stringify({ branding: graph.branding || '', theme: graph.theme, analytics: graph.analytics, languages: graph.languages, page: graph.pages.find(page => page.slug === '')!, courses: graph.courses.filter(course => !course.archiveOf) }));
   await writeFile(output('static/.nojekyll'), '');
   console.log(`Generated ${graph.pages.length} pages in ${graph.courses.length} courses${assembly.sources.length ? ` (${assembly.sources.length} from Git)` : ''}.`);
   return { graph, assembly };

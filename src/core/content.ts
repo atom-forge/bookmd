@@ -88,11 +88,14 @@ export function normalizeTag(tag: string): string {
   return tag.trim().toLocaleLowerCase('hu').normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/gu, ' ');
 }
 
+import { analyticsOf, type Analytics } from './analytics';
 import { defaultTheme, type Theme } from './theme';
 export { defaultTheme, type Theme };
 
 export type ContentGraph = {
   branding?: string; theme?: Theme;
+  /** The owner's visitor statistics (`analytics` in the collection's entry file); null: none. */
+  analytics?: Analytics | null;
   /** The languages of the front page's text, the collection's own (`language` in its entry file) first; missing when it names none. */
   languages?: string[];
   exportManifest?: { course: string; source: string; number: number[]; filename: string }[]; pages: ContentPage[]; navigation: NavItem[]; courses: Course[];
@@ -502,6 +505,7 @@ export async function processContent(source: ContentSource, entrypoint: string, 
   if (catalog.metadata.branding !== undefined && typeof catalog.metadata.branding !== 'string') throw new Error(`Invalid branding in ${start}: expected text`);
   graph.branding = typeof catalog.metadata.branding === 'string' ? catalog.metadata.branding.trim() : '';
   graph.theme = await themeOf(catalog.metadata.theme, start, async logo => /^https:\/\//i.test(logo) ? logo : await asset(await target(start, logo), 'embed'));
+  graph.analytics = analyticsOf(catalog.metadata.analytics, start);
   // The front page's text in other languages: `books.hu.md` next to `books.md`, read when `books.md` names its own language.
   const ownLanguage = typeof catalog.metadata.language === 'string' ? catalog.metadata.language.trim() : '';
   const translated = ownLanguage && source.list ? translationFiles(start, await source.list(dirname(start))) : [];
@@ -690,7 +694,7 @@ export async function processContent(source: ContentSource, entrypoint: string, 
       if (ancestors.includes(file)) throw new Error(`Circular sources: ${[...ancestors, file].join(' -> ')}`);
       const { tree, sources, metadata } = await document(file);
       if (!ancestors.length) {
-        const misplaced = ['books', 'courses', 'children', 'branding', 'theme'].find(key => key in metadata);
+        const misplaced = ['books', 'courses', 'children', 'branding', 'theme', 'analytics'].find(key => key in metadata);
         if (misplaced) throw new Error(`"${misplaced}" belongs in ${start}, not in its translation ${file}`);
         if (typeof metadata.title === 'string') title = metadata.title.trim();
       }

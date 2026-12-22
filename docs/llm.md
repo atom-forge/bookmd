@@ -38,8 +38,9 @@ Every list below holds **quoted** wikilinks or Markdown links, because unquoted 
 |---|---|---|
 | `books` | collection entry file | Ordered list of books: `"[[dir/book.md]]"` or a Git source. (`courses` is the older name; never use both.) |
 | `branding` | collection entry file | Text in the site header. |
-| `language` | collection entry file | Optional. The language of its text and of the interface (`en`, `hu`). Needed for translations of the front page: `books.hu.md` next to `books.md` holds the whole text in Hungarian (its `title` or first heading, and the body; no `books`, `branding` or `theme`). |
+| `language` | collection entry file | Optional. The language of its text and of the interface (`en`, `hu`). Needed for translations of the front page: `books.hu.md` next to `books.md` holds the whole text in Hungarian (its `title` or first heading, and the body; no `books`, `branding`, `theme` or `analytics`). |
 | `theme` | collection entry file | Optional own look: `font` (a Google Fonts family, copied into the site), `accent` (`#rrggbb`), `logo` (https address or a file next to the entry file), `footer` (`bookmd: false` hides "Built with BookMD", `text`, `links: [{ label, url }]`). Unknown keys are build errors. |
+| `analytics` | collection entry file | Optional visitor statistics, the owner's own account at exactly one service: `google: G-…` (asks the reader's consent first), `plausible: pa-…` or a domain, or `umami: <website ID>`; `host` (https address) for a self-hosted Plausible or Umami. Unknown keys are build errors. |
 | `title` | book front page | Book name; else the older `name` key, else the first heading. |
 | `subtitle` | book front page | Optional second line under the name (catalogue card and header). |
 | `language` | book front page | **Required.** e.g. `en`, `hu`. |

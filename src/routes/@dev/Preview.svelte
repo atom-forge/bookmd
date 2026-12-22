@@ -208,7 +208,7 @@
   <div onclickcapture={keepPage}>
     <PreviewBar folder={loaded.index.name} entry={loaded.entry} {stale} {busy} onreload={reload} onentry={changeEntry} onfolder={pickFolder}/>
     <Diagnostics items={loaded.diagnostics} {error}/>
-    <DocumentPage {data}/>
+    <DocumentPage {data} measured={false}/>
   </div>
 {:else if phase === 'choosing' && index}
   <Diagnostics items={[]} {error}/>

@@ -93,7 +93,7 @@ title: Könyveim
 Üdvözöllek.
 ```
 
-- A version is a whole page of its own: its title (`title`, or the first heading) and any Markdown. The list of books, `branding` and `theme` stay in `books.md`; in a version they are an error.
+- A version is a whole page of its own: its title (`title`, or the first heading) and any Markdown. The list of books, `branding`, `theme` and `analytics` stay in `books.md`; in a version they are an error.
 - The code is two letters, with a region if needed: `hu`, `pt-BR`.
 - The reader sees the version in the browser's language; when there is none, the text of `books.md`. The language buttons next to the number of books switch the text too, and the site remembers the choice. They also filter the books; a language that no book has leaves every book in the list.
 - The interface (search, buttons, labels) follows the same choice. It is available in English and Hungarian; in any other language it is English.
@@ -254,6 +254,34 @@ theme:
 ```
 
 Every key is optional. The font is copied into the site when it is built, so the readers' browsers do not ask Google for it (the local preview loads it from Google Fonts); if it cannot be fetched the build warns and uses the default faces. The accent colour also colours the diagrams and the share images; a collection that hides the BookMD line has no BookMD mark on its share images either. A collection published through the BookMD registry gets these settings from the registry (its Pro plan), which writes them into the file.
+
+### Visitor statistics
+
+The entry file of the collection can name the owner's own account at one statistics service with `analytics`. Without it the site loads no statistics at all.
+
+```yaml
+analytics:
+  google: G-AB12CD34EF       # Google Analytics 4: the measurement ID of the web data stream
+```
+
+```yaml
+analytics:
+  plausible: pa-AbC123       # the name in the address of the script Plausible gives you (…/js/pa-AbC123.js),
+                             # or the site's domain with the older script (data-domain)
+```
+
+```yaml
+analytics:
+  umami: 1f0c3a52-7c1e-4b7e-9d53-0a2b4c6d8e10   # the website ID
+  host: https://stats.example.com               # only for a self-hosted Umami or Plausible
+```
+
+Name exactly one service; anything else is a build error. Moving from page to page counts as a page view with each of them, changing the filters of the front page or jumping to a heading does not count with Plausible and Umami. Nothing is sent from the local preview or from `localhost`.
+
+- **Google Analytics** stores cookies, so the reader is asked first, with an equally easy "Reject" and "Accept"; until they accept, nothing is downloaded from Google. The answer holds for a year. "Cookie settings" at the foot of every page brings the question back, and rejecting there stops the counting and removes the cookies. Keep "Page changes based on browser history events" on in the stream's enhanced measurement (it is on by default): the site itself reports only the first page of a visit, and this counts the later ones, so nothing is counted twice.
+- **Plausible** and **Umami** store no cookies, so they start without a question.
+
+The site's privacy notice stays the owner's task; the `theme`'s `footer` can link to it.
 
 ### Author and tags of a page
 

@@ -14,6 +14,7 @@
     course: null,
     branding: catalog.branding || '',
     theme: catalog.theme ?? defaultTheme(),
+    analytics: catalog.analytics ?? null,
     courseTree: [],
     courses: catalog.courses,
     titleHeading: null,
