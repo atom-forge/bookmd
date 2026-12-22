@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In an open book the search looks only in that book; on the front page it looks in every book.
 - The front page's title and introduction are one box with the bar above them; scrolling, the bar stays alone. The only filter is the language, small, next to the number of books (where there is more than one). The author, tag and topic filters are gone: the search covers the authors and the tags.
 - The light and dark themes are chosen with a switch.
+- The footer is at the bottom of the window on a short page too; on a longer page it follows the content.
 - The title of the front page and the titles of the books (on the covers and on their start pages) are set in a narrower face.
 
 ## [0.5.7] - 2026-12-21
