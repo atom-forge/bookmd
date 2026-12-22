@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { base } from '$app/paths';
   import { getThemeManager } from '@atom-forge/ui';
   import Article from './DocumentPage/Article.svelte';
@@ -15,6 +15,7 @@
   import TableOfContents from './DocumentPage/TableOfContents.svelte';
   import SiteHeader from './SiteHeader.svelte';
   import SiteFooter from './SiteFooter.svelte';
+  import { BoxMorph, LET_GO } from './box-morph.svelte';
   import SearchDialog from './SearchDialog.svelte';
   import ThemeStyle from './ThemeStyle.svelte';
   import { publishedHref } from './page-href';
@@ -32,7 +33,14 @@
   // once it is gone the bar floats alone as on the other pages
   let scrolled = $state(0);
   let introHeight = $state(0);
-  const attached = $derived(data.page.slug === '' && (!introHeight || scrolled < introHeight - 24));
+  // the introduction starts 1px under the bar's edge
+  const introLeft = $derived(introHeight - 1 - scrolled);
+  const attached = $derived(data.page.slug === '' && (!introHeight || introLeft > LET_GO));
+  const morph = new BoxMorph(() => (attached ? introLeft : 0));
+  $effect.pre(() => {
+    const now = data.page.slug === '' && introHeight ? attached : null;
+    untrack(() => morph.set(now));
+  });
   let contextSlug = $state('');
   onMount(() => {
     mounted = true;
@@ -104,11 +112,11 @@
 
 <!-- at least as tall as the window, so the footer is at the bottom of a short page too -->
 <div class="flex min-h-dvh flex-col" lang={language ?? undefined}>
-  <SiteHeader {attached} branding={data.branding} logo={data.theme.logo} course={data.course} onmenu={() => navigation?.show()} onsearch={() => search?.open()}/>
+  <SiteHeader {attached} {morph} branding={data.branding} logo={data.theme.logo} course={data.course} onmenu={() => navigation?.show()} onsearch={() => search?.open()}/>
   <div class="grow">
     {#if front}
       <main id="main" tabindex="-1" class="mx-auto w-full max-w-[90rem] outline-none">
-        <CourseCatalog {scrolled} {attached} bind:height={introHeight} title={text.title} html={text.html} dark={theme.dark} courses={data.courses} languages={data.languages} {language} onlanguage={saveLanguage}/>
+        <CourseCatalog {scrolled} {attached} {morph} bind:height={introHeight} title={text.title} html={text.html} dark={theme.dark} courses={data.courses} languages={data.languages} {language} onlanguage={saveLanguage}/>
       </main>
     {:else}
       <div class="mx-auto grid w-full max-w-[90rem] gap-x-10 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_14rem]">

@@ -6,12 +6,14 @@
   import logoLight from '$lib/logo/bookmd-lightbg.svg';
   import logoDark from '$lib/logo/bookmd-darkbg.svg';
   import { usePageHref } from './page-href';
+  import type { BoxMorph } from './box-morph.svelte';
   import type { PortalPageData } from '$lib/portal-page';
 
   // The bar of every page, floating over it: the collection (logo and its name), the open book, search, theme; on a
-  // narrow screen the button of the book's contents. `attached`: it is the top of the box right below it.
-  let { branding = '', logo = null, course = null, attached = false, onmenu, onsearch }: {
-    branding?: string; logo?: string | null; course?: PortalPageData['course']; attached?: boolean; onmenu?: () => void; onsearch: () => void;
+  // narrow screen the button of the book's contents. `attached`: it is the top of the box right below it;
+  // `morph` is the shape between the two.
+  let { branding = '', logo = null, course = null, attached = false, morph, onmenu, onsearch }: {
+    branding?: string; logo?: string | null; course?: PortalPageData['course']; attached?: boolean; morph?: BoxMorph; onmenu?: () => void; onsearch: () => void;
   } = $props();
   const labels = useLabels();
   const theme = getThemeManager();
@@ -22,7 +24,13 @@
 
 <header class="pointer-events-none sticky top-0 z-30 px-3 pt-3 sm:px-6">
   <!-- as wide as the page's content (90rem with its 1.5rem margins), not the whole window -->
-  <div class="border-frame pointer-events-auto mx-auto flex max-w-[87rem] h-16 items-center gap-2 border sm:gap-3 {attached ? 'bg-canvas rounded-t-3xl border-b-0' : 'bg-canvas/85 rounded-full shadow-lg shadow-black/5 backdrop-blur'}">
+  <div class="pointer-events-auto relative mx-auto flex max-w-[87rem] h-16 items-center gap-2 border border-transparent sm:gap-3">
+    <!-- the shape of the bar, apart from what is on it, so it can stretch -->
+    {#if morph?.moving}
+      <div class="border-frame absolute -z-10 border shadow-lg shadow-black/5 backdrop-blur {attached ? 'bg-canvas' : 'bg-canvas/85'}" style:inset="-1px {-1 - morph.bulge}px {-1 - morph.tail}px" style:border-radius="{morph.radius}px" aria-hidden="true"></div>
+    {:else}
+      <div class="border-frame absolute -inset-px -z-10 border {attached ? 'bg-canvas rounded-t-3xl border-b-0' : 'bg-canvas/85 rounded-full shadow-lg shadow-black/5 backdrop-blur'}" aria-hidden="true"></div>
+    {/if}
     {#if course && onmenu}
       <button type="button" class="hover:bg-canvas-contrast/6 ml-2.5 grid size-11 shrink-0 place-items-center rounded-full lg:hidden" aria-label={labels.t.contents} onclick={onmenu}><Icon icon={Menu} size="5"/></button>
     {/if}
@@ -49,9 +57,9 @@
       <a class="text-muted-contrast hidden min-w-0 truncate text-xs tracking-wide uppercase sm:block" href={href('')}>{branding}</a>
     {/if}
     <div class="mr-2.5 ml-auto flex shrink-0 items-center gap-1">
-      <button type="button" class="border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 flex h-10 items-center gap-2 rounded-full border sm:w-52 sm:px-3.5 max-sm:w-10 max-sm:justify-center" onclick={onsearch} aria-label={course ? labels.t.searchBook : labels.t.search}>
+      <button type="button" class="border-frame text-muted-contrast hover:text-canvas-contrast hover:border-canvas-contrast/30 flex h-10 items-center gap-2 rounded-full border sm:w-56 sm:px-3.5 max-sm:w-10 max-sm:justify-center" onclick={onsearch} aria-label={course ? labels.t.searchBook : labels.t.search}>
         <Icon icon={Search} size="4"/>
-        <span class="hidden text-sm sm:inline">{course ? labels.t.searchBook : labels.t.search}</span>
+        <span class="hidden text-sm whitespace-nowrap sm:inline">{course ? labels.t.searchBook : labels.t.search}</span>
         <kbd class="border-frame ml-auto hidden rounded border px-1.5 font-sans text-[11px] sm:inline">/</kbd>
       </button>
       <!-- drawn when the saved theme is known, so it never shows the wrong side; its label is only for screen readers;

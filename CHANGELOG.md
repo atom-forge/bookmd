@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The front page in several languages: next to `books.md`, `books.hu.md` holds its whole text in Hungarian, with its own title. `books.md` names its own language (`language: en`). The reader sees it in the browser's language, else in the collection's own; the small language choice next to the number of books also changes the text, and the site remembers it.
 - The interface in Hungarian, besides English: a collection that names its language is shown in it, or in the language the reader chose. A collection that names none stays as it was.
 
+### Changed
+
+- Scrolling the front page, the box snaps into the round bar like rubber, and stretches out of it again on the way back (not when the system asks for less motion).
+- The front page's backdrop stays in place while the page scrolls.
+
+### Fixed
+
+- Scrolling the front page, the page's background does not show through between the bar and the box.
+
 ## [0.5.8] - 2026-12-22
 
 ### Added
