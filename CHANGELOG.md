@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-12-22
+
 ### Added
 
 - Visitor statistics: `analytics` in the collection's entry file takes the owner's own Google Analytics, Plausible or Umami ID (the last two also self-hosted, with `host`). Without it nothing is loaded. Google Analytics is not downloaded until the reader accepts it; refusing is as easy, and the foot of every page brings the question back, in English and Hungarian.
