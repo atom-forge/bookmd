@@ -35,14 +35,15 @@
   const toggle = (key: string) => { chosen = chosen.includes(key) ? chosen.filter(item => item !== key) : [...chosen, key]; };
 </script>
 
-<!-- the backdrop of the BookMD site: a fine dot grid under an accent glow, fading out downwards -->
-<div class="backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[56rem]" aria-hidden="true"></div>
+<!-- the backdrop of the BookMD site: a fine dot grid under an accent glow, fading out downwards. It stays in place while the
+     page scrolls: a fixed layer, as iOS does not draw `background-attachment: fixed` -->
+<div class="backdrop pointer-events-none fixed inset-x-0 top-0 -z-10 h-[56rem]" aria-hidden="true"></div>
 
-<!-- the introduction slides in behind the bar; over the bar the page's own backdrop covers it. Only layers, no cutting by
+<!-- the introduction slides in behind the bar; over the bar the same backdrop covers it. Only layers, no cutting by
      script: the browser may draw a scroll before `scrolled` follows it, and a cut would then be seen -->
 {#if attached}
   <div class="bg-canvas pointer-events-none fixed inset-x-0 top-0 z-20 h-11 overflow-hidden" aria-hidden="true">
-    <div class="backdrop absolute inset-x-0 top-0 h-[56rem]" style:transform="translateY({-scrolled}px)"></div>
+    <div class="backdrop absolute inset-x-0 top-0 h-[56rem]"></div>
   </div>
 {/if}
 <section bind:offsetHeight={height} class="relative mx-3 -mt-px flex flex-col rounded-b-3xl border border-t-0 sm:mx-6 {morph?.moving ? 'z-40 border-transparent' : 'z-10 border-frame bg-canvas shadow-lg shadow-black/5'} {attached ? '' : 'invisible'}" style:clip-path={morph?.moving ? `inset(${Math.max(0, scrolled)}px 0 0)` : undefined} style:opacity={morph?.moving ? morph.text : undefined}>
