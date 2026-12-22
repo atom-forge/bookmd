@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-12-22
+
 ### Added
 
 - Search on the front page: it lists the books found by their title, by their author and by their tags, with the matching text marked, then the pages.
