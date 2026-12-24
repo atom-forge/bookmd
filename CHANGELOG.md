@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.13] - 2026-12-24
+
 ### Changed
 
 - Front page: a book that turns over has thickness, with its title on the spine and the top of its pages.
