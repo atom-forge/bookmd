@@ -89,13 +89,16 @@
   <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 sm:gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
     {#each results as course (course.slug)}
       <a class="flip group relative block outline-none" href={href(course.slug)} aria-label={course.name}>
-        <!-- a book that turns over: the cover in front, what it is about on its back -->
-        <div class="book">
-          <div class="face">
+        <!-- a book that turns over: the cover in front, what it is about on its back; between them its spine and, as it
+             tilts on the way, the top of its pages -->
+        <div class="book" style="--base: {baseOf(course)}">
+          <div class="pages" aria-hidden="true"></div>
+          <div class="binding" aria-hidden="true"><span>{course.name}</span></div>
+          <div class="face front">
             <BookCover title={course.name} authors={course.authors} image={course.image} color={course.color} language={course.language}/>
             {#if course.language}<span class="absolute top-2.5 right-2.5 rounded-md bg-black/45 px-1.5 text-[10px] leading-5 font-semibold text-white uppercase backdrop-blur">{course.language}</span>{/if}
           </div>
-          <div class="face back flex flex-col gap-1.5 p-[9%] pr-[12%] text-white" style="--base: {baseOf(course)}">
+          <div class="face back flex flex-col gap-1.5 p-[9%] pr-[12%] text-white">
             <p class="leading-snug font-semibold">{course.name}</p>
             {#if course.subtitle}<p class="text-sm leading-snug text-white/85">{course.subtitle}</p>{/if}
             {#if course.authors.length}<p class="text-xs text-white/75">{course.authors.join(', ')}</p>{/if}
@@ -128,16 +131,66 @@
       radial-gradient(color-mix(in srgb, var(--color-canvas-contrast) 14%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px;
     mask-image: linear-gradient(to bottom, black 55%, transparent);
   }
+  /* how far the book has turned: a registered angle, so that the tilt can follow it and is gone at both ends */
+  @property --book-turn {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+  }
   .flip {
-    perspective: 1400px;
+    perspective: 1100px;
+    container-type: inline-size;
   }
   .book {
+    /* the thickness; the book turns around its middle, and the side in front is always in the plane of the page */
+    --thick: 13cqi;
     position: relative;
     transform-style: preserve-3d;
-    transition: transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    transform: translateZ(calc(var(--thick) / -2)) rotateX(calc(sin(var(--book-turn)) * -14deg)) rotateY(var(--book-turn));
+    transition: --book-turn 900ms cubic-bezier(0.45, 0.05, 0.25, 1);
   }
   .flip:is(:hover, :focus-visible) .book {
-    transform: rotateY(180deg);
+    --book-turn: 180deg;
+  }
+  .front {
+    transform: translateZ(calc(var(--thick) / 2));
+  }
+  .binding {
+    position: absolute;
+    inset: 0 auto 0 calc(var(--thick) / -2);
+    width: var(--thick);
+    transform: rotateY(-90deg);
+    backface-visibility: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-block: 8%;
+    overflow: hidden;
+    color: rgb(255 255 255 / 0.9);
+    font-size: 6cqi;
+    font-weight: 600;
+    background:
+      linear-gradient(to right, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.14) 35%, rgb(255 255 255 / 0.14) 60%, rgb(0 0 0 / 0.3)),
+      color-mix(in oklab, var(--base), black 25%);
+  }
+  .binding span {
+    writing-mode: vertical-rl;
+    max-height: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* the top of the pages: level with the covers' top edge (lower, its plane would cut them, and the browser draws the cut
+     as a thin line), and ending where their round corner begins */
+  .pages {
+    position: absolute;
+    inset: calc(var(--thick) / -2 + 0.4cqi) 12px auto 0;
+    height: calc(var(--thick) - 1cqi);
+    transform: rotateX(90deg);
+    backface-visibility: hidden;
+    background:
+      linear-gradient(to right, rgb(0 0 0 / 0.35), transparent 12%),
+      repeating-linear-gradient(to bottom, #f6f1e7 0 1px, #d9d1c2 1px 2px);
   }
   .face {
     position: relative;
@@ -146,7 +199,7 @@
   .back {
     position: absolute;
     inset: 0;
-    transform: rotateY(180deg);
+    transform: rotateY(180deg) translateZ(calc(var(--thick) / 2));
     overflow: hidden;
     border-radius: 12px 2px 2px 12px;
     box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.25);
