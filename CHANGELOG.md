@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.14] - 2026-12-26
+
 ### Added
 
 - Tables and charts from data: a named `csv` or `json` block, or a file (`![data:sales](data/sales.csv)`), is shown by `table` and `chart` blocks and by values in the text (`{{sales: sum(income)}}`), with filtering (`and`, `or`, brackets), grouping, sorting, functions and joined sources (`data: sales + shops`). The build works them out, and a mistake in them is a build error that names the page. In a file with data, `{{function(column)}}` in the text is now a value; `chart` and `table` code blocks are always views.
