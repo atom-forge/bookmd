@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Tables and charts from data: a named `csv` or `json` block, or a file (`![data:sales](data/sales.csv)`), is shown by `table` and `chart` blocks and by values in the text (`{{sales: sum(income)}}`), with filtering (`and`, `or`, brackets), grouping, sorting, functions and joined sources (`data: sales + shops`). The build works them out, and a mistake in them is a build error that names the page. In a file with data, `{{function(column)}}` in the text is now a value; `chart` and `table` code blocks are always views.
+- 3D models: a `.glb` or `.stl` file written like an image can be turned and zoomed. The viewer is loaded only on pages with a model.
+- Embeds: PhET simulations, PubChem molecules and RCSB proteins, by the address of their page.
+
+### Changed
+
+- A `.gltf` or `.obj` file used as an image is a build error: it never showed anything, and a 3D model has to be a single `.glb` or `.stl` file.
+
+### Fixed
+
+- Changing the theme no longer reloads the embedded videos, figures and simulations of the page.
+
 ## [0.5.13] - 2026-12-24
 
 ### Changed

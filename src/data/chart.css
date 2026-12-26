@@ -1,0 +1,42 @@
+/* Charts. Light by default; dark under .dark. The colours of the series keep their order and are told apart by the
+   colour-blind too (checked on both backgrounds); a single series has the accent colour of the site. */
+.data-chart {
+  --chart-only: var(--color-accent, #ea580c);
+  --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600;
+  --chart-5: #ee7fac; --chart-6: #008a17; --chart-7: #6a4ce2; --chart-8: #ec4647;
+  position: relative;
+  margin: 1.75rem 0;
+}
+.dark .data-chart {
+  --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
+  --chart-5: #e24d8b; --chart-6: #0aac23; --chart-7: #9887ef; --chart-8: #eb6263;
+}
+.chart-canvas { width: 100%; height: 100%; }
+.chart-canvas svg { display: block; overflow: visible; }
+.chart-canvas text { fill: var(--color-canvas-contrast, currentColor); font-family: inherit; font-weight: 500; }
+.chart-canvas text.muted { fill: var(--color-muted-contrast, currentColor); }
+.chart-canvas text.strong { font-weight: 650; }
+.chart-canvas .grid { stroke: var(--color-frame, #ddd); stroke-width: 1; }
+.chart-canvas .axis { stroke: var(--color-muted-contrast, #999); stroke-width: 1; opacity: .6; }
+.chart-canvas .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-canvas :is(.slice, .dot, .hit) { stroke: var(--color-canvas, #fff); stroke-width: 2; }
+.chart-canvas .hit { opacity: 0; }
+.chart-canvas .hit.is-on { opacity: 1; }
+.chart-canvas path.is-on { filter: brightness(1.1); }
+.chart-tip {
+  position: absolute; z-index: 5; pointer-events: none; max-width: 100%;
+  padding: .3rem .6rem; border-radius: .5rem; border: 1px solid var(--color-frame, #ddd);
+  background: var(--color-surface, #fff); color: var(--color-canvas-contrast, #111);
+  box-shadow: 0 4px 14px rgb(0 0 0 / .15); font-size: 13px; line-height: 1.4; white-space: nowrap;
+}
+.chart-tip[hidden] { display: none; }
+
+/* Where scripts run the chart takes the place of its table, which stays there for screen readers. */
+@media (scripting: enabled) {
+  .data-chart { height: 380px; }
+  .data-chart:not(.is-plain) > table {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .data-chart.is-plain { height: auto; }
+}
+@media (scripting: enabled) and (max-width: 640px) { .data-chart { height: 300px; } }

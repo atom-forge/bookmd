@@ -4,80 +4,64 @@
   import { ProseMarkdown } from '@atom-forge/ui';
   import { mountDiagram, type MountedDiagram } from '$lib/diagrams/index.js';
   import '$lib/diagrams/style.css';
+  import '../../../data/chart.css';
+  import { addCopyButtons } from './Article/copy-buttons';
+  import { mountCharts } from './Article/charts';
+  import { mountModels } from './Article/models';
   // `hideTitle`: the page shows the title itself (a book's start page), so the document's own first heading is left out.
   let { html, dark = false, hideTitle = false }: { html: string; dark?: boolean; hideTitle?: boolean } = $props();
   const labels = useLabels();
   let container: HTMLDivElement;
   let mounted = $state(false);
+  /** The diagrams of the article as it stands: drawn again for another theme, while the rest of the page stays. */
+  let diagrams = $state.raw<{ node: HTMLElement; source: string }[]>([]);
   onMount(() => { mounted = true; });
   $effect(() => {
     const current = html;
-    const theme = dark;
     const t = labels.t;
     if (!mounted) return;
     let cancelled = false;
-    const timers = new Set<ReturnType<typeof setTimeout>>();
-    const diagramsDrawn: MountedDiagram[] = [];
-    async function diagrams() {
+    const cleanups: (() => void)[] = [];
+    async function build() {
       await tick();
       if (cancelled || !container) return;
-      // Restore the source before rendering again after a theme or route change.
+      // Start from the source: another article, or the same one in another language.
       container.innerHTML = current;
       if (hideTitle && container.firstElementChild?.tagName === 'H1') container.firstElementChild.remove();
-      for (const code of container.querySelectorAll<HTMLElement>('pre > code')) {
-        const pre = code.parentElement!;
-        const wrapper = document.createElement('div');
-        wrapper.className = 'not-prose group relative my-6 min-w-0';
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = t.copy;
-        button.setAttribute('aria-label', t.copyCode);
-        button.setAttribute('aria-live', 'polite');
-        button.className = 'absolute right-2 top-2 z-10 opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto cursor-pointer rounded border border-frame bg-canvas px-2.5 py-1 text-xs text-canvas-contrast hover:bg-frame focus-visible:outline-2 focus-visible:outline-accent';
-        button.addEventListener('click', async () => {
-          button.disabled = true;
-          try {
-            await navigator.clipboard.writeText(code.textContent || '');
-            if (cancelled) return;
-            button.textContent = t.copied;
-          } catch {
-            if (cancelled) return;
-            button.textContent = t.copyFailed;
-          }
-          const timer = setTimeout(() => {
-            timers.delete(timer);
-            if (cancelled) return;
-            button.textContent = t.copy;
-            button.disabled = false;
-          }, 2000);
-          timers.add(timer);
-        });
-        pre.before(wrapper);
-        wrapper.append(pre, button);
-        pre.classList.add('!my-0');
-        // Highlight.js paints the code element, leaving the pre padding transparent.
-        pre.style.backgroundColor = getComputedStyle(code).backgroundColor;
-      }
+      cleanups.push(addCopyButtons(container, t), mountModels(container, t.modelFailed), mountCharts(container, { other: t.chartOther, empty: t.chartEmpty }));
       // A table sits in a scrollable card, so a wide table scrolls inside the card, not the page.
       for (const table of container.querySelectorAll('table')) {
+        if (table.closest('.data-chart')) continue;
         const card = document.createElement('div');
         card.className = 'table-card';
         table.before(card);
         card.append(table);
       }
-      const nodes = [...container.querySelectorAll<HTMLElement>('.mermaid-source')];
-      if (!nodes.length) return;
+      diagrams = [...container.querySelectorAll<HTMLElement>('.mermaid-source')].map(node => ({ node, source: node.textContent || '' }));
+    }
+    void build();
+    return () => {
+      cancelled = true;
+      for (const cleanup of cleanups) cleanup();
+    };
+  });
+  $effect(() => {
+    const theme = dark ? 'dark' : 'light';
+    const nodes = diagrams;
+    if (!nodes.length) return;
+    let cancelled = false;
+    const drawn: MountedDiagram[] = [];
+    async function draw() {
       const { default: mermaid } = await import('mermaid');
       if (cancelled) return;
       mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true });
       // BookMD's own drawings (flowcharts that wrap to the column, sequence diagrams, pies, timelines), Mermaid's for the rest.
-      for (const node of nodes) {
-        const source = node.textContent || '';
-        node.classList.remove('mermaid-source');
+      for (const { node, source } of nodes) {
+        node.classList.remove('mermaid-source', 'diagram-error');
         try {
-          const diagram = await mountDiagram(node, source, { mermaid, theme: theme ? 'dark' : 'light' });
+          const diagram = await mountDiagram(node, source, { mermaid, theme });
           if (cancelled) { diagram.destroy(); return; }
-          diagramsDrawn.push(diagram);
+          drawn.push(diagram);
         } catch {
           if (cancelled) return;
           node.textContent = source;
@@ -86,16 +70,15 @@
         }
       }
     }
-    void diagrams();
+    void draw();
     return () => {
       cancelled = true;
-      for (const timer of timers) clearTimeout(timer);
-      for (const diagram of diagramsDrawn) diagram.destroy();
+      for (const diagram of drawn) diagram.destroy();
     };
   });
 </script>
 <ProseMarkdown>
-  <div class="w-full min-w-0 text-[16px] leading-[1.8] min-[761px]:text-[16.5px] [&_:is(h1,h2,h3)]:page-heading [&_a]:font-normal [&_:is(h1,h2,h3,h4)]:ink [&_h1]:text-[30px] [&_h1]:leading-[1.1] min-[761px]:[&_h1]:text-[40px] [&_h2]:mt-12 [&_h2]:text-[24px] min-[761px]:[&_h2]:text-[27px] [&_h3]:text-[19px] [&_:is(h2,h3,h4)]:scroll-mt-28 [&_a]:text-accent [&_a]:underline [&_a]:decoration-accent/30 [&_a]:underline-offset-[3px] [&_a:hover]:decoration-accent [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-canvas-contrast/6 [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[0.88em] [&_:not(pre)>code]:font-medium [&_:not(pre)>code]:before:content-none [&_:not(pre)>code]:after:content-none [&_img]:rounded-2xl [&_blockquote]:border-l-accent/50 [&_pre]:overflow-x-auto [&_pre]:rounded-2xl [&_pre]:border [&_pre]:border-frame [&_pre_code]:text-[13px] [&_pre_code]:leading-relaxed [&_img]:max-w-full [&_.table-card]:my-6 [&_.table-card]:overflow-x-auto [&_.table-card]:rounded-2xl [&_.table-card]:border [&_.table-card]:border-frame [&_.table-card]:bg-surface [&_.table-card]:shadow-sm [&_table]:m-0 [&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_th]:border-b [&_th]:border-frame [&_th]:bg-muted/40 [&_th]:px-4 [&_th]:py-2.5 [&_th]:font-semibold [&_td]:border-t [&_td]:border-frame [&_td]:px-4 [&_td]:py-2.5 [&_tbody>tr:first-child>td]:border-t-0 [&_:is(th,td)+:is(th,td)]:border-l [&_:is(th,td)+:is(th,td)]:border-frame [&_tbody>tr:hover]:bg-accent/5 [&_:is(th,td)[align=left]]:text-left [&_:is(th,td)[align=center]]:text-center [&_:is(th,td)[align=right]]:text-right [&_.filetree]:my-6 [&_.filetree]:overflow-x-auto [&_.filetree]:rounded-[9px] [&_.filetree]:border [&_.filetree]:border-frame [&_.filetree_ul]:m-0 [&_.filetree_ul]:list-none [&_.filetree_ul]:p-0 [&_.filetree>ul]:m-4 [&_.filetree_ul_ul]:ml-2 [&_.filetree_ul_ul]:border-l [&_.filetree_ul_ul]:border-frame [&_.filetree_ul_ul]:pl-4 [&_.filetree_li]:m-0 [&_.filetree_li]:p-0 [&_.filetree_li]:text-[13px] [&_.filetree_li]:leading-7 [&_.filetree-item]:inline-flex [&_.filetree-item]:items-center [&_.filetree-item]:gap-2 [&_.filetree-icon]:size-4 [&_.filetree-icon]:shrink-0 [&_.filetree-icon]:text-muted-contrast [&_.filetree-folder>.filetree-item>.filetree-icon]:text-accent [&_.filetree-name]:font-mono [&_.filetree-comment]:text-xs [&_.filetree-comment]:text-muted-contrast/60 [&_.filetree-comment]:before:content-['#_'] [&_.filetree-highlight]:rounded [&_.filetree-highlight]:bg-accent/10 [&_.filetree-highlight]:px-1.5 [&_.filetree-more]:text-muted-contrast [&_iframe.math-embed]:my-7 [&_iframe.math-embed]:h-[600px] [&_iframe.math-embed]:w-full [&_iframe.math-embed]:rounded-[10px] [&_iframe.math-embed]:border-0 [&_iframe.youtube]:my-7 [&_iframe.youtube]:aspect-video [&_iframe.youtube]:w-full [&_iframe.youtube]:rounded-[10px] [&_iframe.youtube]:border-0 [&_.mermaid-source]:whitespace-pre-wrap [&_.diagram]:w-full [&_.diagram]:max-w-full [&_.diagram]:overflow-x-auto [&_.diagram]:bg-transparent [&_.diagram_svg]:mx-auto [&_.diagram_svg]:block [&_.diagram_svg]:h-auto [&_.diagram_svg]:max-w-full [&_.diagram-error]:border [&_.diagram-error]:border-error [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:p-2 [&_.callout]:flow-root [&_.callout]:my-6 [&_.callout]:rounded-2xl [&_.callout]:border [&_.callout]:border-frame [&_.callout]:border-l-[3px] [&_.callout]:border-l-blue-500/60 [&_.callout]:bg-blue-500/10 dark:[&_.callout]:bg-blue-400/10
+  <div class="w-full min-w-0 text-[16px] leading-[1.8] min-[761px]:text-[16.5px] [&_:is(h1,h2,h3)]:page-heading [&_a]:font-normal [&_:is(h1,h2,h3,h4)]:ink [&_h1]:text-[30px] [&_h1]:leading-[1.1] min-[761px]:[&_h1]:text-[40px] [&_h2]:mt-12 [&_h2]:text-[24px] min-[761px]:[&_h2]:text-[27px] [&_h3]:text-[19px] [&_:is(h2,h3,h4)]:scroll-mt-28 [&_a]:text-accent [&_a]:underline [&_a]:decoration-accent/30 [&_a]:underline-offset-[3px] [&_a:hover]:decoration-accent [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-canvas-contrast/6 [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[0.88em] [&_:not(pre)>code]:font-medium [&_:not(pre)>code]:before:content-none [&_:not(pre)>code]:after:content-none [&_img]:rounded-2xl [&_blockquote]:border-l-accent/50 [&_pre]:overflow-x-auto [&_pre]:rounded-2xl [&_pre]:border [&_pre]:border-frame [&_pre_code]:text-[13px] [&_pre_code]:leading-relaxed [&_img]:max-w-full [&_.table-card]:my-6 [&_.table-card]:overflow-x-auto [&_.table-card]:rounded-2xl [&_.table-card]:border [&_.table-card]:border-frame [&_.table-card]:bg-surface [&_.table-card]:shadow-sm [&_table]:m-0 [&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_th]:border-b [&_th]:border-frame [&_th]:bg-muted/40 [&_th]:px-4 [&_th]:py-2.5 [&_th]:font-semibold [&_td]:border-t [&_td]:border-frame [&_td]:px-4 [&_td]:py-2.5 [&_tbody>tr:first-child>td]:border-t-0 [&_:is(th,td)+:is(th,td)]:border-l [&_:is(th,td)+:is(th,td)]:border-frame [&_tbody>tr:hover]:bg-accent/5 [&_tfoot_td]:text-muted-contrast [&_tfoot_td]:font-normal [&_:is(th,td)[align=left]]:text-left [&_:is(th,td)[align=center]]:text-center [&_:is(th,td)[align=right]]:text-right [&_.filetree]:my-6 [&_.filetree]:overflow-x-auto [&_.filetree]:rounded-[9px] [&_.filetree]:border [&_.filetree]:border-frame [&_.filetree_ul]:m-0 [&_.filetree_ul]:list-none [&_.filetree_ul]:p-0 [&_.filetree>ul]:m-4 [&_.filetree_ul_ul]:ml-2 [&_.filetree_ul_ul]:border-l [&_.filetree_ul_ul]:border-frame [&_.filetree_ul_ul]:pl-4 [&_.filetree_li]:m-0 [&_.filetree_li]:p-0 [&_.filetree_li]:text-[13px] [&_.filetree_li]:leading-7 [&_.filetree-item]:inline-flex [&_.filetree-item]:items-center [&_.filetree-item]:gap-2 [&_.filetree-icon]:size-4 [&_.filetree-icon]:shrink-0 [&_.filetree-icon]:text-muted-contrast [&_.filetree-folder>.filetree-item>.filetree-icon]:text-accent [&_.filetree-name]:font-mono [&_.filetree-comment]:text-xs [&_.filetree-comment]:text-muted-contrast/60 [&_.filetree-comment]:before:content-['#_'] [&_.filetree-highlight]:rounded [&_.filetree-highlight]:bg-accent/10 [&_.filetree-highlight]:px-1.5 [&_.filetree-more]:text-muted-contrast [&_iframe.math-embed]:my-7 [&_iframe.math-embed]:h-[600px] [&_iframe.math-embed]:w-full [&_iframe.math-embed]:rounded-[10px] [&_iframe.math-embed]:border-0 [&_iframe.simulation-embed]:my-7 [&_iframe.simulation-embed]:aspect-[1024/618] [&_iframe.simulation-embed]:w-full [&_iframe.simulation-embed]:rounded-[10px] [&_iframe.simulation-embed]:border-0 [&_iframe.molecule-embed]:my-7 [&_iframe.molecule-embed]:h-[480px] [&_iframe.molecule-embed]:w-full [&_iframe.molecule-embed]:rounded-[10px] [&_iframe.molecule-embed]:border [&_iframe.molecule-embed]:border-frame [&_iframe.molecule-embed]:bg-white [&_.model-3d]:my-7 [&_.model-3d]:block [&_.model-3d_model-viewer]:h-[420px] [&_.model-3d_model-viewer]:w-full [&_.model-3d_model-viewer]:rounded-2xl [&_.model-3d_model-viewer]:border [&_.model-3d_model-viewer]:border-frame [&_.model-3d_model-viewer]:bg-surface [&_iframe.youtube]:my-7 [&_iframe.youtube]:aspect-video [&_iframe.youtube]:w-full [&_iframe.youtube]:rounded-[10px] [&_iframe.youtube]:border-0 [&_.mermaid-source]:whitespace-pre-wrap [&_.diagram]:w-full [&_.diagram]:max-w-full [&_.diagram]:overflow-x-auto [&_.diagram]:bg-transparent [&_.diagram_svg]:mx-auto [&_.diagram_svg]:block [&_.diagram_svg]:h-auto [&_.diagram_svg]:max-w-full [&_.diagram-error]:border [&_.diagram-error]:border-error [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:p-2 [&_.callout]:flow-root [&_.callout]:my-6 [&_.callout]:rounded-2xl [&_.callout]:border [&_.callout]:border-frame [&_.callout]:border-l-[3px] [&_.callout]:border-l-blue-500/60 [&_.callout]:bg-blue-500/10 dark:[&_.callout]:bg-blue-400/10
       [&_.callout:is([data-callout=abstract])]:border-l-cyan-500/60 [&_.callout:is([data-callout=abstract])]:bg-cyan-500/10 dark:[&_.callout:is([data-callout=abstract])]:bg-cyan-400/10
       [&_.callout:is([data-callout=question],[data-callout=example])]:border-l-violet-500/60 [&_.callout:is([data-callout=question],[data-callout=example])]:bg-violet-500/10 dark:[&_.callout:is([data-callout=question],[data-callout=example])]:bg-violet-400/10
       [&_.callout:is([data-callout=success],[data-callout=tip])]:border-l-emerald-500/60 [&_.callout:is([data-callout=success],[data-callout=tip])]:bg-emerald-500/10 dark:[&_.callout:is([data-callout=success],[data-callout=tip])]:bg-emerald-400/10

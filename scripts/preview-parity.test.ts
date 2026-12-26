@@ -11,8 +11,9 @@ const course: Record<string, string | Buffer> = {
   'course.md': '---\nname: Parity\nlanguage: en\nauthor: A\ntags: [x]\nimage: img/p.png\nchildren:\n  - "[[ch1.md]]"\n  - "[Second](part/ch2.md)"\n---\n# Parity\n\nIntro [[ch1.md#sub-heading]].',
   'ch1.md': '---\ntype: chapter\ntags: [y]\nchildren: ["[[lesson.md]]"]\n---\n# One\n\n![p](img/p.png)\n\n> [!warning]- Careful\n> nested\n> > [!tip] Inner\n> > text\n\n```ts\nconst a = 1;\n```\n\n```mermaid\ngraph TD; A-->B\n```\n\n$$E=mc^2$$ and $x$\n\n## Sub heading\n\n[ref](part/ch2.md) [file](doc.pdf) [notes](notes.md#!download)',
   'lesson.md': '---\ntype: content\n---\n# Lesson\n\nSee [[ch1.md]].',
-  'part/ch2.md': '---\ntype: chapter\nsources: ["[[extra.md]]"]\n---\n# Two\n\nBack to [one](../ch1.md#sub-heading).',
+  'part/ch2.md': '---\ntype: chapter\nsources: ["[[extra.md]]"]\n---\n# Two\n\n![Model](../img/m.glb)\n\n![data:d](../d.csv)\n\n```chart\nx: a\ny: b\n```\n\nBack to [one](../ch1.md#sub-heading).',
   'part/extra.md': '## Extra\n\nbody', 'notes.md': '# Notes for LLMs',
+  'img/m.glb': png, 'd.csv': 'a,b\nx,1\ny,2',
   'img/p.png': png, 'doc.pdf': Buffer.from('%PDF')
 };
 
@@ -56,6 +57,7 @@ test('build adapter and browser adapter produce an equivalent course model', asy
     expect(compared.pages.map(page => page.slug).sort()).toEqual(['course', 'course/ch1', 'course/lesson', 'course/part/ch2']);
     expect(compared.pages.find(page => page.slug === 'course/ch1')!.html).toContain('callout');
     expect(compared.pages.find(page => page.slug === 'course/ch1')!.html).toContain('mermaid-source');
+    for (const part of ['model-3d', 'data-chart']) expect(compared.pages.find(page => page.slug === 'course/part/ch2')!.html).toContain(part);
     expect(shape(preview.graph)).toEqual(compared);
     preview.dispose();
   } finally { await rm(dir, { recursive: true, force: true }); }

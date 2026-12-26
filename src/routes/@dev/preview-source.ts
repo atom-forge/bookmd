@@ -11,7 +11,8 @@ export const maxMarkdownBytes = 5 * 1024 * 1024;
 const embeddable: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   '.avif': 'image/avif', '.bmp': 'image/bmp', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav'
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
+  '.glb': 'model/gltf-binary', '.stl': 'model/stl'
 };
 const linkable: Record<string, string> = { ...embeddable, '.pdf': 'application/pdf', '.txt': 'text/plain' };
 delete linkable['.svg'];

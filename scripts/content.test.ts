@@ -466,3 +466,97 @@ test('the front page has its text in other languages from the files next to the 
   await fixture({ ...book, 'courses.md': own, 'courses.hu.md': md({ courses: [] }, '# Kurzusok') }, async root => { await expect(build(root)).rejects.toThrow('"courses" belongs in'); });
   await fixture({ ...book, 'courses.md': own, 'courses.en.md': '# Again' }, async root => { await expect(build(root)).rejects.toThrow('Two texts in the language en'); });
 });
+
+
+test('embeds PhET simulations, proteins and molecules by their page address', () => {
+  const src = (url: string) => interactiveEmbed(url)?.src;
+  expect(src('https://phet.colorado.edu/hu/simulations/ph-scale')).toBe('https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_all.html?locale=hu');
+  expect(src('https://phet.colorado.edu/pt_BR/simulations/ph-scale/about')).toEndWith('?locale=pt_BR');
+  expect(src('https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_hu.html')).toEndWith('ph-scale_all.html?locale=hu');
+  expect(src('https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_all.html?locale=%22%3E')).toEndWith('?locale=en');
+  expect(src('https://www.rcsb.org/structure/4HHB')).toBe('https://molstar.org/viewer/?hide-controls=1&pdb=4hhb');
+  expect(src('https://pubchem.ncbi.nlm.nih.gov/compound/2519')).toContain(encodeURIComponent('/compound/cid/2519/SDF?record_type=3d'));
+  expect(src('https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine#section=Structures')).toContain(encodeURIComponent('/compound/name/Caffeine/SDF'));
+  for (const url of ['https://phet.colorado.edu/hu/', 'https://phet.colorado.edu.evil.test/hu/simulations/ph-scale', 'https://www.rcsb.org/structure/4HHB/extra', 'https://www.rcsb.org/search', 'https://pubchem.ncbi.nlm.nih.gov/compound/%', 'https://pubchem.ncbi.nlm.nih.gov/']) expect(interactiveEmbed(url)).toBeNull();
+});
+
+
+const dataBook = (page: string, more: Record<string, string> = {}, language = 'en') => ({
+  'courses.md': catalog, 'web/course.md': md({ language, children: ['[[page.md]]'] }, '# Web'), 'web/page.md': page, ...more
+});
+const pageOf = async (root: string) => (await build(root)).pages.find(page => page.slug === 'web/page')!;
+const salesBlock = '```csv sales\nmonth,shop,income\n2026-01,Pécs,1200.5\n2026-01,Győr,95\n2026-02,Pécs,80\n```\n';
+
+test('shows a 3D model as a link that the reader turns into a viewer, and refuses .gltf and .obj', async () => {
+  await fixture(dataBook('# P\n\n![Heart](heart.glb)\n\n![[heart.glb]]\n\n![Part](Part.STL)', { 'web/heart.glb': 'x', 'web/Part.STL': 'x' }), async root => {
+    const { html } = (await buildGraph(root, 'courses.md', '', join(root, 'assets'))).pages.find(page => page.slug === 'web/page')!;
+    expect(html).toMatch(/<span class="model-3d" data-format="glb"><a href="\/content-assets\/[0-9a-f]{16}[^"]*\.glb">Heart<\/a><\/span>/);
+    expect(html).toContain('>heart.glb</a></span>');
+    expect(html).toMatch(/data-format="stl"><a href="[^"]*Part\.STL">Part<\/a>/);
+    expect(html).not.toContain('<img');
+  });
+  for (const file of ['heart.gltf', 'heart.obj']) await fixture(dataBook(`# P\n\n![Heart](${file})`, { [`web/${file}`]: '{}' }), async root => { await expect(build(root)).rejects.toThrow('.glb or .stl'); });
+});
+
+test('draws tables, values and charts from the data of the page', async () => {
+  await fixture(dataBook(`# P\n\n${salesBlock}\n\`\`\`table\nx: shop\ny: sum(income) as Income\nsort: -Income\n\`\`\`\n\nTotal: **{{sales: sum(income)}}**, best {{max(income)}}, \`{{sum(income)}}\` and {{ name }}.\n\n\`\`\`chart\nx: shop\ny: sum(income)\n\`\`\``), async root => {
+    const { html, text } = await pageOf(root);
+    expect(html).toContain('<th>shop</th><th align="right">Income</th>');
+    expect(html).toContain('<td>Pécs</td><td align="right">1,280.5</td>');
+    expect(html).toContain('<strong>1,375.5</strong>, best 1,200.5, <code>{{sum(income)}}</code> and {{ name }}.');
+    expect(html).toContain('<figure class="data-chart" data-chart="');
+    expect(html).not.toContain('<pre>');
+    expect(text).toContain('Pécs');
+  });
+});
+
+test('reads the data from files, in the language of the book', async () => {
+  await fixture(dataBook('# P\n\n![data:a](data/a.csv#range=B2:C3)\n![data:b](data/b.json#daily)\n\n{{a: sum(n)}} | {{b: max(t)}}', { 'web/data/a.csv': 'title;;\n;name;n\n;x;1234,5\n;y;9', 'web/data/b.json': '{"daily":{"t":[1,2.5],"d":["a","b"]}}' }, 'hu'), async root => {
+    const { html } = await pageOf(root);
+    expect(html).toContain('<p>1234,5 | 2,5</p>');
+    expect(html).not.toContain('<img');
+  });
+});
+
+test('data belongs to its file, also when the file is embedded', async () => {
+  await fixture(dataBook('# P\n\n![[part.md]]', { 'web/part.md': `${salesBlock}\n\`\`\`table\ncolumns: shop\ntop: 1\n\`\`\`\n\n{{count()}} rows` }), async root => {
+    const { html } = await pageOf(root);
+    expect(html).toContain('<td>Pécs</td>');
+    expect(html).toContain('<p>3 rows</p>');
+  });
+});
+
+test('joins sources of data', async () => {
+  const shops = '```csv shops\nname,city\nPécs,Baranya\n```\n', block = (lines: string) => `# P\n\n${salesBlock}\n${shops}\n\`\`\`table\n${lines}\n\`\`\``;
+  await fixture(dataBook(block('data: sales + shops\non: shop = name\ncolumns: city, sum(income)')), async root => {
+    const { html } = await pageOf(root);
+    expect(html).toContain('<td>Baranya</td>');
+    expect(html).not.toContain('<pre>');
+  });
+  for (const [lines, message] of [['data: sales + shops', 'no shared column'], ['data: sales +', 'both sides of +'], ['data: sales\non: shop', '"on" joins two sources'], ['data: sales + shop', 'No data named "shop"']]) await fixture(dataBook(block(lines)), async root => { await expect(build(root)).rejects.toThrow(message); });
+});
+
+test('CSV that nothing shows, and template syntax without data, stay as they are', async () => {
+  await fixture(dataBook(`# P\n\n${salesBlock}\n\`\`\`csv\na,b\n1,2\n\`\`\``), async root => { expect((await pageOf(root)).html.match(/<pre>/g)).toHaveLength(2); });
+  await fixture(dataBook('# P\n\nWrite {{ sum(x) }} in the template.'), async root => { expect((await pageOf(root)).html).toContain('{{ sum(x) }}'); });
+});
+
+test('mistakes in the data are build errors that name the page, and diagnostics in the preview', async () => {
+  const chart = '```chart\nx: shop\ny: sum(incme)\n```';
+  for (const [page, message] of [
+    [`${salesBlock}\n${chart}`, 'No "incme" column. There are: month, shop, income (in /web/page.md)'],
+    ['![data:x](missing.csv)', 'ENOENT'], ['![data:x](https://example.com/x.csv)', 'live data'], ['![data:x:5min](x.csv)', 'Invalid name'],
+    ['```table\ndata: other\n```', 'No data named "other"'], ['```table\n```', 'no data in this file'],
+    [`${salesBlock}\n${salesBlock}`, 'Two sources'], ['![data:x](../../courses.md)', 'escapes root']
+  ]) await fixture(dataBook(`# P\n\n${page}`), async root => { await expect(build(root)).rejects.toThrow(message); });
+  await fixture(dataBook(`# P\n\n${salesBlock}\n${chart}\n\nStill here.`), async root => {
+    const diagnostics: { file: string; target: string; message: string }[] = [];
+    const graph = await processContent({
+      async resolve(path) { await readFile(join(root, path)); return path; },
+      async readText(path) { return readFile(join(root, path), 'utf8'); },
+      async assetUrl(path) { return path; }
+    }, 'courses.md', { diagnostics });
+    expect(diagnostics).toEqual([{ file: '/web/page.md', target: 'chart', message: 'No "incme" column. There are: month, shop, income' }]);
+    expect(graph.pages.find(page => page.slug === 'web/page')!.html).toContain('Still here.');
+  });
+});

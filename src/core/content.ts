@@ -23,6 +23,7 @@ import { bookListKey } from './book-list';
 import { languagePattern, translationFiles, type Translation } from './translations';
 import { remarkCallouts, rehypeCalloutIcons } from './callouts';
 import { rehypeFileTree } from './file-tree';
+import { applyPageData } from './page-data';
 
 import { resolve, relative, dirname, extname, basename, sep } from './paths';
 
@@ -141,6 +142,30 @@ export function interactiveEmbed(url: string): { src: string; title: string; cla
         title: 'GeoGebra activity', className: 'math-embed'
       };
     }
+    // The page of a PhET simulation refuses to be framed, the simulation itself does not. It falls back to English
+    // when it has no translation.
+    if (parsed.hostname === 'phet.colorado.edu') {
+      const simulation = parsed.pathname.match(/^\/([a-z]{2,3}(?:[_-][a-zA-Z]{2,4})?)\/simulations?\/([a-z0-9-]+)(?:\/about)?\/?$/);
+      const direct = parsed.pathname.match(/^\/sims\/html\/([a-z0-9-]+)\/latest\/\1_(all|[a-z]{2,3}(?:_[A-Z]{2})?)\.html$/);
+      const name = simulation?.[2] ?? direct?.[1];
+      const asked = simulation?.[1].replace('-', '_') ?? (direct?.[2] === 'all' ? parsed.searchParams.get('locale') ?? 'en' : direct?.[2] ?? 'en');
+      const locale = /^[a-zA-Z_]{2,8}$/.test(asked) ? asked : 'en';
+      if (name) return { src: `https://phet.colorado.edu/sims/html/${name}/latest/${name}_all.html?locale=${locale}`, title: 'PhET simulation', className: 'simulation-embed' };
+    }
+    // Molecules and proteins are shown by the Mol* viewer.
+    const viewer = 'https://molstar.org/viewer/?hide-controls=1&';
+    if (['rcsb.org', 'www.rcsb.org'].includes(parsed.hostname)) {
+      const protein = parsed.pathname.match(/^\/structure\/([0-9][a-zA-Z0-9]{3})\/?$/);
+      if (protein) return { src: `${viewer}pdb=${protein[1].toLowerCase()}`, title: `Protein ${protein[1].toUpperCase()}`, className: 'molecule-embed' };
+    }
+    if (parsed.hostname === 'pubchem.ncbi.nlm.nih.gov') {
+      const compound = parsed.pathname.match(/^\/compound\/([^/]+)\/?$/);
+      if (compound) {
+        const name = decodeURIComponent(compound[1]), by = /^\d+$/.test(name) ? 'cid' : 'name';
+        const file = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/${by}/${encodeURIComponent(name)}/SDF?record_type=3d`;
+        return { src: `${viewer}structure-url-format=sdf&structure-url=${encodeURIComponent(file)}`, title: by === 'cid' ? `Molecule ${name}` : name, className: 'molecule-embed' };
+      }
+    }
   } catch { /* Unsupported URLs remain ordinary links. */ }
   return null;
 }
@@ -208,6 +233,15 @@ async function renderSource(tree: MarkdownRoot, usedIds: Set<string>) {
               node.properties = { className: ['mermaid-source', 'not-prose'] };
               node.children = code.children;
             }
+          }
+          // A 3D model: a link to the file, which the reader's browser turns into a viewer.
+          if (node.tagName === 'img' && node.properties['data-model'] && parentNode && index !== undefined) {
+            const label = String(node.properties.alt || node.properties['data-model']);
+            parentNode.children[index] = {
+              type: 'element', tagName: 'span', properties: { className: ['model-3d'], 'data-format': String(node.properties['data-model']).endsWith('.stl') ? 'stl' : 'glb' },
+              children: [{ type: 'element', tagName: 'a', properties: { href: node.properties.src }, children: [{ type: 'text', value: label }] }]
+            };
+            return;
           }
           if (node.tagName === 'p' && node.children.length === 1 && parentNode && index !== undefined) {
             const link = node.children[0];
@@ -319,6 +353,12 @@ export async function processContent(source: ContentSource, entrypoint: string, 
       }
     }
   }
+  /** The language the numbers and dates of a file's data are written in: its book's, else the collection's. */
+  function localeOf(file: string, metadata: Record<string, unknown>): string {
+    const book = courseRoots.filter(course => file === course.file || inside(course.directory, file)).sort((a, b) => b.directory.length - a.directory.length)[0];
+    const language = (book && bookLanguages.get(book.file)) || textLanguages.get(file) || metadata.language || textLanguages.get(start);
+    try { return Intl.getCanonicalLocales(String(language ?? '').trim())[0] ?? 'en'; } catch { return 'en'; }
+  }
   async function document(file: string) {
     let body = await source.readText(file);
     let metadata: Record<string, unknown> = {};
@@ -426,6 +466,15 @@ export async function processContent(source: ContentSource, entrypoint: string, 
       parent.children.splice(index, 1, ...parts);
       return index + parts.length;
     });
+    await applyPageData(tree, {
+      locale: localeOf(file, metadata),
+      readFile: async url => source.readText(await target(file, url)),
+      fail(target, error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!options.diagnostics) throw new Error(`${message} (in ${file})`, { cause: error });
+        if (!options.diagnostics.some(one => one.file === file && one.target === target && one.message === message)) options.diagnostics.push({ file, target, message });
+      }
+    });
     return { tree, sources, children: childLinks, declaredChildren: metadata.children !== undefined, metadata };
   }
   // A sealed directory is one course's own territory: its files may only reference files inside it.
@@ -475,6 +524,8 @@ export async function processContent(source: ContentSource, entrypoint: string, 
   const aliases = new Map<string, string>([[start, '']]);
   const declaredOwners = new Map<string, string>();
   const courseRoots: { directory: string; slug: string; file: string }[] = [];
+  /** The language of each book, by its entry file, and of each text of the front page. */
+  const bookLanguages = new Map<string, string>(), textLanguages = new Map<string, string>();
   const siblings = new Map<string, { previous: string | null; next: string | null }>();
   const queue = [''];
   const discovered = new Set(queue);
@@ -508,6 +559,7 @@ export async function processContent(source: ContentSource, entrypoint: string, 
   graph.analytics = analyticsOf(catalog.metadata.analytics, start);
   // The front page's text in other languages: `books.hu.md` next to `books.md`, read when `books.md` names its own language.
   const ownLanguage = typeof catalog.metadata.language === 'string' ? catalog.metadata.language.trim() : '';
+  if (ownLanguage) textLanguages.set(start, ownLanguage);
   const translated = ownLanguage && source.list ? translationFiles(start, await source.list(dirname(start))) : [];
   if (translated.length && !languagePattern.test(ownLanguage)) throw new Error(`Invalid language in ${start}: use a code such as en, hu or pt-BR`);
   for (const [index, { language, name }] of translated.entries()) {
@@ -526,6 +578,7 @@ export async function processContent(source: ContentSource, entrypoint: string, 
     parents.set(slug, '');
     courseRoots.push({ directory: dirname(file), file, slug });
     const { metadata, tree } = await document(file);
+    if (typeof metadata.language === 'string') bookLanguages.set(file, metadata.language);
     function text(key: string, required = false) {
       const value = metadata[key];
       if (value === undefined || value === null || value === '') {
@@ -596,6 +649,17 @@ export async function processContent(source: ContentSource, entrypoint: string, 
     visit(tree, node => { if ((node.type === 'link' || node.type === 'image') && !rewritten.has(node)) links.push(node); });
     for (const node of links) {
       rewritten.add(node);
+      // The address changes below (in the preview it even loses its extension), so a 3D model is marked by its own one.
+      const model = node.type === 'image' ? node.url.match(/([^/]*)\.(glb|stl|gltf|obj)(?=$|[?#])/i) : null;
+      const format = model?.[2].toLowerCase();
+      if (model && (format === 'glb' || format === 'stl')) node.data = { ...node.data, hProperties: { ...(node.data as { hProperties?: object } | undefined)?.hProperties, 'data-model': `${safeDecode(model[1])}.${format}` } };
+      else if (model && !external.test(node.url)) {
+        // These name their colours, textures or shapes in other files, which would not be copied with them.
+        const message = `A 3D model must be a .glb or .stl file, not .${format}: ${node.url}`;
+        if (!options.diagnostics) throw new Error(`${message} (in ${file})`);
+        options.diagnostics.push({ file, target: node.url, message });
+        continue;
+      }
       if (external.test(node.url)) continue;
       const match = node.url.match(/^([^?#]*)(\?[^#]*)?(#.*)?$/)!;
       // A wikilink names a heading by its text ([[page#Some heading]]); the page's anchors are the slugs rehype-slug makes.
@@ -687,6 +751,7 @@ export async function processContent(source: ContentSource, entrypoint: string, 
   }
   /** The front page's text in another language: a page body like that of the entry file, whose settings stay in the entry file. */
   async function translation(file: string, language: string): Promise<Translation> {
+    textLanguages.set(file, language);
     let title = '', html = '';
     const texts: string[] = [];
     const usedIds = new Set<string>();

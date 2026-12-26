@@ -319,7 +319,7 @@ The values are lists of non-empty strings; the build trims whitespace and drops 
 
 ## Supported content
 
-Supported: mathematical formulas, Mermaid diagrams, highlighted code blocks (including Svelte, as `svelte`), embedded videos and interactive math figures, and Obsidian callouts. Raw HTML does not reach the output.
+Supported: mathematical formulas, Mermaid diagrams, highlighted code blocks (including Svelte, as `svelte`), tables and charts made from data, 3D models, embedded videos, simulations, molecules and interactive math figures, and Obsidian callouts. Raw HTML does not reach the output.
 
 ### Formulas and diagrams
 
@@ -396,7 +396,82 @@ my-books/
 - Icons follow the file extension (code, text, image, archive, data and configuration files; anything else gets a plain file icon).
 - On GitHub and in Obsidian the block is an ordinary code block, which reads just as well. The structure is hand-written: it does not read the real folder.
 
-### Embedding video and interactive math
+### Tables and charts from data
+
+A page can hold data and show it as a table, as a chart or as a single number in the text. The data is written once; change it, and everything that shows it follows.
+
+**The data** is a `csv` or `json` block with a name, or a file of the book. Neither shows anything by itself:
+
+````md
+```csv sales
+month,shop,income,cost
+2026-01,Pécs,120,80
+2026-01,Győr,95,70
+2026-02,Pécs,140,90
+```
+
+![data:results](data/results.csv)
+````
+
+**The views** use the same words, so a chart becomes a table by changing the word after the backticks:
+
+````md
+```chart
+data: sales
+x: month
+y: sum(income) as Income
+color: shop
+```
+
+```table
+data: sales
+x: shop
+y: sum(income) as Income
+sort: -Income
+```
+
+The total is {{sales: sum(income)}}.
+````
+
+| Word | Meaning |
+|---|---|
+| `data` | the name of the data; not needed when the file has a single one. `data: sales + costs` joins two or more |
+| `on` | the columns that match the joined data: `on: month, shop`, or `on: shop = store` when the names differ |
+| `x`, `y` | the columns of a chart; `y` may be several, separated by commas |
+| `color` | a column that splits a chart into series (at most 8) |
+| `columns` | the columns of a table, for example `columns: shop, income`; without it, all of them |
+| `where` | only these rows: `where: shop = Pécs and income > 100` (`=`, `!=`, `<`, `>`, `<=`, `>=`), joined by `and`, `or` and brackets, see below |
+| `rows` | only these rows by number, before `where`: `4-10`, `4-` or `last 5`; the first row under the names is 1 |
+| `sort` | the order: `sort: income`, or `sort: -income` for the largest first |
+| `top` | how many rows to show |
+| `type` | the kind of chart: `line`, `bar`, `pie` or `scatter`. Without it, dates and numbers on `x` give a line, texts give bars |
+
+- **Functions:** `sum`, `avg`, `median`, `mode`, `min`, `max`, `count`, `first` and `last`. With a function in it, a view is grouped by its other columns. Empty cells are left out. `as` gives a column a name to show. A name with a comma in it goes between double quotes.
+- **Filters:** `where: month >= 2026-02 and (shop = Pécs or shop = Győr)`. `and` binds tighter than `or`; several `where` lines must all be true. A name or a value that has `and`, `or` or an unpaired bracket in it goes between double quotes: `shop = "Trial and Error"`.
+- **Joined data:** `data: sales + costs` puts the matching rows of the sources side by side. Without `on` they are matched by the columns of the same name, capitals do not matter. A row that has no pair in every source is left out. For a row of the first source there may be one row in the others, so the one with more rows comes first: `sales + shops`, not the other way round. A column that more sources have is written with the name of its source: `y: sales.total, costs.total`. A number in the text takes a single source.
+- **A number in the text** is `{{name: function(column)}}`, or `{{function(column)}}` when the file has a single data. Anything else between double braces stays as it is, and so does everything in code.
+- **Files** are CSV (separated by commas, semicolons or tabs, with decimal points or commas) or JSON, in UTF-8; in Excel, save as "CSV UTF-8". To take one table out of a sheet, give its cells: `![data:results](data/results.csv#range=B4:E10)`; the first row has the names, and `B4:E` goes to the last row. In a JSON, `#daily` or `#data/items` is the place of the table; without it, the first one found is used.
+- The names belong to the file they are in: another page, also an embedded one, does not see them.
+- A table without `top` or an end in `rows` stops at 12 rows and says how many are left out.
+- Numbers and dates are written in the language of the book. A time is shown as it is in the data, without converting time zones.
+- The build works out the tables, the numbers and the charts, so they do not need the data file later; tables and numbers are found by the search too, and a chart carries its numbers as a table for screen readers.
+- **Mistakes stop the build:** an unknown column, a missing file or a line that cannot be understood is an error that names the page and lists the columns there are.
+- The data is part of the book: an address on another site cannot be a source. When the data changes, publish the book again.
+- A `csv` or `json` block without a name, or with a name that nothing shows, stays a code block. `chart` and `table` blocks need no name.
+
+### 3D models
+
+A `.glb` or `.stl` file is written like an image, and the reader can turn and zoom it:
+
+```md
+![The heart](models/heart.glb)
+
+![The bracket to print](models/bracket.stl)
+```
+
+The text describes the model for screen readers, and is the link to the file where scripts do not run. An `.stl` file, the usual one for 3D printing, has only a shape, so it is shown in one neutral colour, standing on its base as on the printer. For colours and textures use `.glb`. A `.gltf` or `.obj` file keeps its colours, textures or shapes in other files, so it is a build error: export it as `.glb` (Blender and most 3D programs can). The viewer (about 1 MB) is loaded only on a page with a model, when the reader gets near it. For a model with Draco or KTX2 compression the reader's browser also loads the unpacker from Google (`gstatic.com`); export without compression to avoid it.
+
+### Embedding video, interactive math, simulations and molecules
 
 External content is embedded in the page (as an iframe) when you put its address in **double square brackets**. Write it in a paragraph of its own:
 
@@ -406,6 +481,12 @@ External content is embedded in the page (as an iframe) when you put its address
 [[https://www.desmos.com/calculator/abcdefghij]]
 
 [[https://www.geogebra.org/m/RHYH3UQ8]]
+
+[[https://phet.colorado.edu/en/simulations/ph-scale]]
+
+[[https://pubchem.ncbi.nlm.nih.gov/compound/2519]]
+
+[[https://www.rcsb.org/structure/4HHB]]
 ```
 
 Supported services and address forms:
@@ -416,9 +497,14 @@ Supported services and address forms:
 | Desmos | `https://www.desmos.com/calculator/<id>` |
 | Desmos 3D | `https://www.desmos.com/3d/<id>` |
 | GeoGebra | `https://www.geogebra.org/m/<id>` |
+| PhET simulation | `https://phet.colorado.edu/<language>/simulations/<name>`; it opens in the language of the address, or in English when it has no translation |
+| Molecule (PubChem) | `https://pubchem.ncbi.nlm.nih.gov/compound/<number>`, or with a name (`…/compound/Caffeine`); the number is safer |
+| Protein (RCSB PDB) | `https://www.rcsb.org/structure/<id>` |
 
 - YouTube videos load from the privacy-enhanced `youtube-nocookie.com` domain.
 - Figures are edited and shared on the service's own site; paste the share address to embed them. Embedded Desmos and GeoGebra figures are interactive.
+- Molecules and proteins can be turned; they are shown by the [Mol\*](https://molstar.org) viewer, on its own white background. A molecule needs a 3D structure on PubChem, which very large and ionic ones do not have.
+- **Terms of use:** these services are free for non-commercial teaching. PhET and GeoGebra ask for a licence for commercial use, which may include a site with advertisements or a paid course. If yours is one, check their terms before publishing.
 - **Only the `[[…]]` form embeds.** A plain Markdown link (`[Video](https://youtu.be/…)`), an inline link and a bare address in text stay ordinary links.
 - Another service, another address form (for example extra path parts on a GeoGebra address), a malformed host or one that merely resembles the service (such as `desmos.com.evil.test`), and an address containing a user name are not embedded; they also stay ordinary links.
 - The iframe loads lazily, and only the services above can be loaded this way. Embedding arbitrary external pages is not supported.
