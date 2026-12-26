@@ -182,7 +182,7 @@ describe('text', () => {
   });
   test('a date is shown as it is written, wherever it is read', () => {
     expect(formatDate('2026-03-01', 'en')).toBe('Mar 1, 2026');
-    expect(formatDate('2026-03-01T23:30:00+05:00', 'en-GB')).toBe('1 Mar 2026, 23:30');
+    expect(formatDate('2026-03-01T23:30:00+05:00', 'en-GB')).toMatch(/^1 Mar 2026(,| at) 23:30$/); // the word between them depends on the runtime
     expect(time('2026-03-01T10:00Z')).toBe(time('2026-03-01 10:00'));
     expect(formatDate('2026-99-01', 'en')).toBe('2026-99-01');
   });
